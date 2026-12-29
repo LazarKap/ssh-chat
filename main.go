@@ -31,8 +31,9 @@ type recolorMsg struct{}
 // client is one connected session. The name is empty until signup finishes,
 // which is why the hub holds a pointer the TUI can update in place.
 type client struct {
-	prog *tea.Program
-	name string
+	prog  *tea.Program
+	name  string
+	color string // stored preference, so the roster matches the transcript
 }
 
 // Hub fans messages and presence changes out to every connected session.
@@ -66,6 +67,15 @@ func (h *Hub) setName(c *client, name string) {
 	h.broadcast(presenceMsg(h.online()))
 }
 
+// setColor republishes the roster so everyone's sidebar matches the colour
+// they already see on that person's messages.
+func (h *Hub) setColor(c *client, color string) {
+	h.mu.Lock()
+	c.color = color
+	h.mu.Unlock()
+	h.broadcast(presenceMsg(h.online()))
+}
+
 // except broadcasts to everyone but one client, used for "x is typing" so you
 // never see yourself typing.
 func (h *Hub) except(skip *client, msg tea.Msg) {
@@ -78,18 +88,24 @@ func (h *Hub) except(skip *client, msg tea.Msg) {
 	}
 }
 
-func (h *Hub) online() []string {
+// onlineUser is one person in the roster, with the colour to draw them in.
+type onlineUser struct {
+	Name  string
+	Color string
+}
+
+func (h *Hub) online() []onlineUser {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	seen := map[string]bool{}
-	var out []string
+	var out []onlineUser
 	for c := range h.clients {
 		if c.name != "" && !seen[c.name] {
 			seen[c.name] = true
-			out = append(out, c.name)
+			out = append(out, onlineUser{Name: c.name, Color: c.color})
 		}
 	}
-	sort.Strings(out)
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
@@ -138,7 +154,10 @@ func main() {
 		// which is the whole point: no signup form.
 		wish.WithPublicKeyAuth(func(ssh.Context, ssh.PublicKey) bool { return true }),
 		wish.WithMiddleware(
-			bm.MiddlewareWithProgramHandler(programHandler(store, hub), termenv.ANSI256),
+			// The cap, not the choice: the per-session renderer still degrades to
+			// whatever the client's TERM actually supports. Allowing truecolor
+			// means a hex from /color lands exactly on terminals that can show it.
+			bm.MiddlewareWithProgramHandler(programHandler(store, hub), termenv.TrueColor),
 			activeterm.Middleware(), // a TUI needs a PTY
 			logging.Middleware(),
 		),
@@ -165,7 +184,7 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 
 		c := &client{}
 		if user != nil {
-			c.name = user.Username
+			c.name, c.color = user.Username, user.Color
 		}
 
 		st := newStyles(sessionRenderer(s))

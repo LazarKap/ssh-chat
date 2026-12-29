@@ -21,7 +21,7 @@ const (
 )
 
 // presenceMsg carries the current online roster to every session.
-type presenceMsg []string
+type presenceMsg []onlineUser
 
 type model struct {
 	store *Store
@@ -40,7 +40,7 @@ type model struct {
 
 	channel  int
 	msgs     map[string][]Message
-	online   []string
+	online   []onlineUser
 	viewport viewport.Model
 	compose  textinput.Model
 
@@ -464,8 +464,9 @@ func (m model) sidebar() string {
 		b.WriteString(style.Width(sidebarW).Render(label) + "\n")
 	}
 	b.WriteString("\n" + m.st.heading.Render(" ONLINE") + "\n")
-	for _, name := range m.online {
-		b.WriteString(" " + m.st.dot("ok") + " " + m.st.name(name).Render(name) + "\n")
+	for _, u := range m.online {
+		b.WriteString(" " + m.st.dot("ok") + " " +
+			m.st.nameOf(u.Name, u.Color).Render(u.Name) + "\n")
 	}
 	return lipgloss.NewStyle().
 		Width(sidebarW).

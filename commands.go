@@ -110,7 +110,11 @@ func (m *model) command(line string) tea.Cmd {
 			m.notice = "nobody else is here"
 			return nil
 		}
-		m.notice = fmt.Sprintf("%d online: %s", len(online), strings.Join(online, " "))
+		names := make([]string, len(online))
+		for i, u := range online {
+			names[i] = u.Name
+		}
+		m.notice = fmt.Sprintf("%d online: %s", len(online), strings.Join(names, " "))
 		return nil
 
 	case "clear":
@@ -141,5 +145,6 @@ func (m *model) refreshAfterColor() {
 	m.loadChannel()
 	m.renderMessages()
 	m.viewport.GotoBottom()
+	m.hub.setColor(m.cl, m.user.Color) // refresh the roster too
 	m.hub.broadcast(recolorMsg{})
 }
