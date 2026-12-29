@@ -116,10 +116,15 @@ func (m *model) command(line string) tea.Cmd {
 				return alert(m.out, "notifications are on")
 			}
 			return nil
+		case "test":
+			// Lets you check your terminal actually shows a popup without
+			// needing a second person to message you.
+			m.notice = "sent a test notification — see a banner?"
+			return alert(m.out, "this is what a mention looks like")
 		case "":
-			m.notice = "notifications are " + m.user.Notify + " · /notify all|mention|off"
+			m.notice = "notifications are " + m.user.Notify + " · /notify all|mention|off|test"
 		default:
-			m.notice = "✗ /notify all|mention|off"
+			m.notice = "✗ /notify all|mention|off|test"
 		}
 		return nil
 
