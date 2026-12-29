@@ -104,6 +104,29 @@ func (m *model) command(line string) tea.Cmd {
 		}
 		return m.post(KindEmote, arg)
 
+	case "notify", "bell":
+		switch arg {
+		case NotifyAll, NotifyMention, NotifyOff:
+			if err := m.store.SetNotify(m.user, arg); err != nil {
+				m.notice = "✗ " + err.Error()
+				return nil
+			}
+			m.notice = "notifications: " + arg
+			if arg != NotifyOff {
+				return alert(m.out, "notifications are on")
+			}
+			return nil
+		case "":
+			m.notice = "notifications are " + m.user.Notify + " · /notify all|mention|off"
+		default:
+			m.notice = "✗ /notify all|mention|off"
+		}
+		return nil
+
+	case "invite":
+		m.notice = "tell them: ssh " + m.user.Username + "@chat.lahzar.com"
+		return nil
+
 	case "who":
 		online := m.hub.online()
 		if len(online) == 0 {
@@ -127,7 +150,7 @@ func (m *model) command(line string) tea.Cmd {
 		return m.post(KindMsg, `¯\_(ツ)_/¯`)
 
 	case "help", "?":
-		m.notice = "/nick <name> · /color <hex|name> · /me <action> · /who · /clear · /quit"
+		m.notice = "/nick · /color · /notify all|mention|off · /me · /who · /invite · /clear · /quit"
 		return nil
 
 	case "quit", "exit":

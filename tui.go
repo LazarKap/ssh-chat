@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"sort"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ type model struct {
 	cl    *client
 	st    styles
 
+	out         io.Writer
 	pubkey      string
 	keyType     string
 	fingerprint string
@@ -74,6 +76,7 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 
 	m := model{
 		store: store, hub: hub, cl: cl, st: st,
+		out:    id.out,
 		pubkey: id.pubkey, keyType: id.keyType, fingerprint: id.fingerprint,
 		user: user,
 		nick: nick, compose: compose,
@@ -153,7 +156,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.renderMessages()
 		m.viewport.GotoBottom()
 		if joined {
-			return m, m.announce(m.user.Username + " joined")
+			return m, tea.Batch(m.announce(m.user.Username+" joined"), m.title())
 		}
 		return m, nil
 
@@ -195,6 +198,21 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.Channel != channels[m.channel] && msg.Kind != KindSystem {
 			m.unread[msg.Channel]++
 		}
+
+		var cmds []tea.Cmd
+		if m.stage == stageChat && msg.Kind != KindSystem {
+			mentioned := strings.Contains(strings.ToLower(msg.Body),
+				"@"+strings.ToLower(m.user.Username))
+			if m.wants(msg, mentioned) {
+				where := "#" + msg.Channel
+				if mentioned {
+					where += " · mentioned you"
+				}
+				cmds = append(cmds, alert(m.out,
+					fmt.Sprintf("%s in %s: %s", msg.Username, where, msg.Body)))
+			}
+			cmds = append(cmds, m.title())
+		}
 		if m.stage == stageChat && msg.Channel == channels[m.channel] {
 			atBottom := m.viewport.AtBottom()
 			m.renderMessages()
@@ -202,7 +220,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.viewport.GotoBottom()
 			}
 		}
-		return m, nil
+		return m, tea.Batch(cmds...)
 
 	case tea.KeyMsg:
 		if msg.String() == "ctrl+c" || msg.String() == "ctrl+d" {
@@ -214,9 +232,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.notice = "" // any keypress dismisses the last command's feedback
 		switch msg.String() {
 		case "tab":
-			return m.switchChannel(m.channel + 1), nil
+			sw := m.switchChannel(m.channel + 1)
+			return sw, sw.title()
 		case "shift+tab":
-			return m.switchChannel(m.channel - 1), nil
+			sw := m.switchChannel(m.channel - 1)
+			return sw, sw.title()
 		case "enter":
 			return m, m.send()
 		case "up", "down", "pgup", "pgdown", "home", "end":

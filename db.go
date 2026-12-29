@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS users (
 	username TEXT UNIQUE NOT NULL,
 	pubkey   TEXT UNIQUE NOT NULL,
 	color    TEXT NOT NULL DEFAULT '',
+	notify   TEXT NOT NULL DEFAULT 'mention',
 	joined   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS messages (
@@ -65,6 +66,7 @@ func openStore(path string) (*Store, error) {
 	for _, m := range []struct{ table, col, ddl string }{
 		{"users", "color", "ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT ''"},
 		{"messages", "kind", "ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'msg'"},
+		{"users", "notify", "ALTER TABLE users ADD COLUMN notify TEXT NOT NULL DEFAULT 'mention'"},
 	} {
 		has, err := hasColumn(db, m.table, m.col)
 		if err != nil {
@@ -106,14 +108,16 @@ type User struct {
 	ID       int64
 	Username string
 	Color    string
+	Notify   string // all | mention | off
 }
 
 // UserByKey looks up the account bound to an authorized-key string.
 // A nil user with a nil error means "no account yet" — the signup path.
 func (s *Store) UserByKey(pubkey string) (*User, error) {
 	var u User
-	err := s.db.QueryRow(`SELECT id, username, color FROM users WHERE pubkey = ?`, pubkey).
-		Scan(&u.ID, &u.Username, &u.Color)
+	err := s.db.QueryRow(
+		`SELECT id, username, color, notify FROM users WHERE pubkey = ?`, pubkey).
+		Scan(&u.ID, &u.Username, &u.Color, &u.Notify)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -176,7 +180,7 @@ func (s *Store) CreateUser(pubkey, username string) (*User, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &User{ID: id, Username: username}, nil
+	return &User{ID: id, Username: username, Notify: NotifyMention}, nil
 }
 
 // Rename changes a nick in place. Messages reference the user by id, so past
@@ -248,6 +252,22 @@ func (s *Store) Post(channel string, u *User, kind, body string) (Message, error
 		Channel: channel, Username: u.Username, Color: u.Color,
 		Kind: kind, Body: body, At: at,
 	}, nil
+}
+
+// Notification preferences.
+const (
+	NotifyAll     = "all"
+	NotifyMention = "mention"
+	NotifyOff     = "off"
+)
+
+// SetNotify stores when this user wants their terminal to alert them.
+func (s *Store) SetNotify(u *User, mode string) error {
+	if _, err := s.db.Exec(`UPDATE users SET notify = ? WHERE id = ?`, mode, u.ID); err != nil {
+		return err
+	}
+	u.Notify = mode
+	return nil
 }
 
 // SetColor stores a colour preference. An empty value clears it, returning the

@@ -45,6 +45,7 @@ binary instead of a 500 MB Electron app.
 | ⌨️ **Typing indicators** | See `marko is typing…` as it happens. |
 | 🔔 **Unread markers** | A dot on any channel with messages you haven't seen. |
 | 📣 **Mentions** | Lines containing `@yournick` get a marker down the side. |
+| 🔊 **Notifications** | Terminal bell, a real desktop notification where the terminal supports it, and an unread count in the window title. |
 | 📦 **One static binary** | Pure-Go SQLite. No libc, no database server, nothing to install on the host. |
 
 ## Commands
@@ -56,7 +57,20 @@ binary instead of a 500 MB Electron app.
 | `/me <action>` | Emote: `/me waves` |
 | `/who` | List who's online |
 | `/clear` | Clear your view (history stays on the server) |
+| `/notify all\|mention\|off` | When your terminal should alert you (default: mentions) |
+| `/invite` | Prints the command to send a friend |
 | `/help` | The list above |
+
+### Notifications
+
+Three mechanisms, because none is universal:
+
+- **BEL** — nearly every terminal turns this into a tab badge or dock bounce.
+- **OSC 9** — a real desktop notification in iTerm2, kitty, WezTerm and others.
+- **Window title** — `(3) ssh · #general`, which works essentially everywhere.
+
+Default is mentions only. `/notify all` for every message, `/notify off` for none.
+The preference is stored on your account, so it follows you between machines.
 
 Named colours: `red orange amber yellow lime green teal cyan sky blue indigo violet purple pink rose white grey`
 

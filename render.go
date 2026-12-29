@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -61,6 +62,7 @@ func sessionRenderer(s ssh.Session) *lipgloss.Renderer {
 // fingerprint shown during onboarding so people can confirm which key they are
 // registering.
 type identity struct {
+	out         io.Writer // where to send bells and notifications
 	pubkey      string
 	keyType     string
 	fingerprint string

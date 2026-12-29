@@ -175,6 +175,13 @@ func main() {
 func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 	return func(s ssh.Session) *tea.Program {
 		id := newIdentity(s.PublicKey(), s.User())
+		// Bells go to the same place Bubble Tea paints, so they interleave
+		// cleanly rather than racing a second writer.
+		if pty, _, ok := s.Pty(); ok && pty.Slave != nil {
+			id.out = pty.Slave
+		} else {
+			id.out = s
+		}
 
 		user, err := store.UserByKey(id.pubkey)
 		if err != nil {
