@@ -1,0 +1,166 @@
+package main
+
+import (
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/ssh"
+	"github.com/charmbracelet/wish"
+	"github.com/charmbracelet/wish/activeterm"
+	bm "github.com/charmbracelet/wish/bubbletea"
+	"github.com/charmbracelet/wish/logging"
+	gossh "golang.org/x/crypto/ssh"
+
+	"github.com/muesli/termenv"
+)
+
+// client is one connected session. The name is empty until signup finishes,
+// which is why the hub holds a pointer the TUI can update in place.
+type client struct {
+	prog *tea.Program
+	name string
+}
+
+// Hub fans messages and presence changes out to every connected session.
+type Hub struct {
+	mu      sync.Mutex
+	clients map[*client]struct{}
+}
+
+func newHub() *Hub { return &Hub{clients: map[*client]struct{}{}} }
+
+func (h *Hub) add(c *client) {
+	h.mu.Lock()
+	h.clients[c] = struct{}{}
+	h.mu.Unlock()
+	h.broadcast(presenceMsg(h.online()))
+}
+
+func (h *Hub) remove(c *client) {
+	h.mu.Lock()
+	delete(h.clients, c)
+	h.mu.Unlock()
+	h.broadcast(presenceMsg(h.online()))
+}
+
+// setName publishes the username chosen at signup, so other sessions see the
+// new member appear in the sidebar immediately.
+func (h *Hub) setName(c *client, name string) {
+	h.mu.Lock()
+	c.name = name
+	h.mu.Unlock()
+	h.broadcast(presenceMsg(h.online()))
+}
+
+func (h *Hub) online() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	seen := map[string]bool{}
+	var out []string
+	for c := range h.clients {
+		if c.name != "" && !seen[c.name] {
+			seen[c.name] = true
+			out = append(out, c.name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// broadcast delivers to every session. Send is spawned per client so one slow
+// terminal cannot stall the sender.
+func (h *Hub) broadcast(msg tea.Msg) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c.prog != nil {
+			go c.prog.Send(msg)
+		}
+	}
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func main() {
+	var (
+		host    = env("SHH_HOST", "0.0.0.0")
+		port    = env("SHH_PORT", "2222")
+		dataDir = env("SHH_DATA", "data")
+	)
+
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		log.Fatalln("cannot create data dir:", err)
+	}
+
+	store, err := openStore(filepath.Join(dataDir, "shh.db"))
+	if err != nil {
+		log.Fatalln("cannot open database:", err)
+	}
+	defer store.Close()
+
+	hub := newHub()
+
+	srv, err := wish.NewServer(
+		wish.WithAddress(net.JoinHostPort(host, port)),
+		wish.WithHostKeyPath(filepath.Join(dataDir, "host_ed25519")),
+		// Every key is welcome. A key we have not seen becomes a new account,
+		// which is the whole point: no signup form.
+		wish.WithPublicKeyAuth(func(ssh.Context, ssh.PublicKey) bool { return true }),
+		wish.WithMiddleware(
+			bm.MiddlewareWithProgramHandler(programHandler(store, hub), termenv.ANSI256),
+			activeterm.Middleware(), // a TUI needs a PTY
+			logging.Middleware(),
+		),
+	)
+	if err != nil {
+		log.Fatalln("cannot create server:", err)
+	}
+
+	log.Printf("shh-chat listening on %s:%s", host, port)
+	if err := srv.ListenAndServe(); err != nil && err != ssh.ErrServerClosed {
+		log.Fatalln(err)
+	}
+}
+
+func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
+	return func(s ssh.Session) *tea.Program {
+		// The authorized-key string is the account's identity.
+		key := string(gossh.MarshalAuthorizedKey(s.PublicKey()))
+
+		user, err := store.UserByKey(key)
+		if err != nil {
+			wish.Fatalln(s, "database error:", err)
+			return nil
+		}
+
+		c := &client{}
+		if user != nil {
+			c.name = user.Username
+		}
+
+		st := newStyles(sessionRenderer(s))
+
+		opts := append(bm.MakeOptions(s), tea.WithAltScreen(), tea.WithMouseCellMotion())
+		p := tea.NewProgram(newModel(store, hub, c, st, key, user), opts...)
+		c.prog = p
+		hub.add(c)
+
+		// Drop the client once the SSH session ends, so presence stays honest.
+		go func() {
+			<-s.Context().Done()
+			hub.remove(c)
+		}()
+
+		return p
+	}
+}
