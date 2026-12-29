@@ -13,6 +13,14 @@ import (
 // Channels are fixed for now. Adding one is a one-line change here.
 var channels = []string{"general", "random", "dev", "help"}
 
+// topics give each room a one-line purpose, shown in the header.
+var topics = map[string]string{
+	"general": "anything goes",
+	"random":  "off-topic and nonsense",
+	"dev":     "building things",
+	"help":    "ask here, someone knows",
+}
+
 // Message is one line of chat, already joined to its author's name.
 type Message struct {
 	Channel  string

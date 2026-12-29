@@ -74,6 +74,7 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 	compose := textinput.New()
 	compose.CharLimit = charLimit
 	compose.Prompt = "› "
+	compose.Placeholder = "message #" + channels[0]
 
 	m := model{
 		store: store, hub: hub, cl: cl, st: st,
@@ -272,6 +273,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m model) switchChannel(i int) model {
 	m.channel = (i + len(channels)) % len(channels)
 	delete(m.unread, channels[m.channel])
+	m.compose.Placeholder = "message #" + channels[m.channel]
 	m.loadChannel()
 	m.renderMessages()
 	m.viewport.GotoBottom()
@@ -361,7 +363,14 @@ func (m *model) renderMessages() {
 	}
 	msgs := m.msgs[channels[m.channel]]
 	if len(msgs) == 0 {
-		m.viewport.SetContent(m.st.dim.Render("\n  Nothing here yet. Say something."))
+		ch := channels[m.channel]
+		empty := []string{"",
+			"  " + m.st.fg("chan").Bold(true).Render("#"+ch),
+			"  " + m.st.soft.Render(topics[ch]),
+			"",
+			"  " + m.st.dim.Render("No messages yet — be the first."),
+		}
+		m.viewport.SetContent(strings.Join(empty, "\n"))
 		return
 	}
 	wrapW := m.viewport.Width - 2
@@ -458,12 +467,14 @@ func (m model) View() string {
 }
 
 func (m model) header() string {
-	left := m.st.pill("ssh", "ssh")
+	left := m.st.pill("ssh", "ssh") + m.st.soft.Render("  chat.lahzar.com")
+
 	status := fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online))
 	right := m.st.dim.Render(status)
 	if m.ready && !m.viewport.AtBottom() {
-		right = m.st.fg("warn").Render("↓ more below") + m.st.dim.Render("  "+status)
+		right = m.st.fg("warn").Render("↓ more") + m.st.dim.Render("  "+status)
 	}
+
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 1
 	if gap < 1 {
 		gap = 1
@@ -472,26 +483,55 @@ func (m model) header() string {
 }
 
 func (m model) sidebar() string {
-	var b strings.Builder
-	b.WriteString(m.st.heading.Render(" CHANNELS") + "\n")
+	var top strings.Builder
+
+	top.WriteString(m.st.heading.Render(" ROOMS") + "\n")
 	for i, ch := range channels {
 		style := m.st.item
+		mark := " "
 		if i == m.channel {
-			style = m.st.active
+			style, mark = m.st.active, "│"
 		}
-		label := "#" + ch
+		label := mark + "#" + ch
 		if n := m.unread[ch]; n > 0 && i != m.channel {
-			label = fmt.Sprintf("%-*s %s", sidebarW-5, label, m.st.fg("you").Render("●"))
+			count := fmt.Sprintf("%d", n)
+			if n > 9 {
+				count = "9+"
+			}
+			pad := sidebarW - lipgloss.Width(label) - len(count) - 2
+			if pad < 1 {
+				pad = 1
+			}
+			label += strings.Repeat(" ", pad) + m.st.fg("you").Render(count)
 		}
-		b.WriteString(style.Width(sidebarW).Render(label) + "\n")
+		top.WriteString(style.Width(sidebarW).Render(label) + "\n")
 	}
-	b.WriteString("\n" + m.st.heading.Render(" ONLINE") + "\n")
+
+	top.WriteString("\n" + m.st.heading.Render(fmt.Sprintf(" HERE  %d", len(m.online))) + "\n")
 	for _, u := range m.online {
-		b.WriteString(" " + m.st.dot("ok") + " " +
-			m.st.nameOf(u.Name, u.Color).Render(u.Name) + "\n")
+		line := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
+		if m.user != nil && u.Name == m.user.Username {
+			line += m.st.dim.Render(" (you)")
+		}
+		top.WriteString(line + "\n")
 	}
-	return lipgloss.NewStyle().
-		Width(sidebarW).
-		Height(m.bodyH()).
-		Render(b.String())
+
+	// A pinned panel at the bottom, so your own identity is always on screen
+	// rather than something you have to remember.
+	var bottom strings.Builder
+	bottom.WriteString(m.st.divider.Render(strings.Repeat("─", sidebarW)) + "\n")
+	if m.user != nil {
+		bottom.WriteString(" " + m.st.dot("ok") + " " +
+			m.st.nameOf(m.user.Username, m.user.Color).Render(m.user.Username) + "\n")
+	}
+	bottom.WriteString(m.st.dim.Render(" type /help"))
+
+	body := m.bodyH()
+	fill := body - lipgloss.Height(top.String()) - lipgloss.Height(bottom.String())
+	if fill < 0 {
+		fill = 0
+	}
+
+	return lipgloss.NewStyle().Width(sidebarW).Height(body).Render(
+		top.String() + strings.Repeat("\n", fill) + bottom.String())
 }

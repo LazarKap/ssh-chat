@@ -15,11 +15,29 @@ ssh you@chat.lahzar.com
 [![Static binary](https://img.shields.io/badge/deploy-single%20static%20binary-10b981?style=flat-square)](#deploying)
 [![License](https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square)](#license)
 
-<img src="docs/screenshot.svg" alt="ssh chat running in a terminal" width="100%">
+<img src="docs/03-room.svg" alt="The room: channels, who is here, and the transcript" width="100%">
 
 </div>
 
 ---
+
+## First connection
+
+An unrecognised key walks three screens. A key that has been here before skips
+all of it and lands straight in the transcript.
+
+<p align="center">
+  <img src="docs/01-welcome.svg" alt="Welcome screen" width="49%">
+  <img src="docs/02-nick.svg" alt="Nick screen, prefilled from the ssh login name" width="49%">
+</p>
+
+The name before the `@` becomes your suggested nick, so `ssh lazar@…` offers
+`lazar` — prefilled, not forced. The key's fingerprint is shown so you can see
+which one you are binding the account to.
+
+> Every image here is a real capture: a live session recorded through a
+> terminal emulator and rendered cell by cell, so the colours are the ones the
+> program actually emits.
 
 ## Why
 
