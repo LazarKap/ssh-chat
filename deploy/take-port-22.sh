@@ -40,10 +40,22 @@ open_firewall() {
 	fi
 }
 
-listening_on() { ss -tln | grep -qE "[:.]$1[[:space:]]"; }
+# Checks that SSHD specifically holds the port. Checking only that *something*
+# listens is how you lock yourself out: if another service already owns the
+# target port, sshd silently fails to bind, the check passes on the impostor,
+# and commit then removes port 22 for real.
+sshd_on() { ss -tlnp 2>/dev/null | grep -E "[:.]$1[[:space:]]" | grep -q sshd; }
+
+port_held_by_other() {
+	ss -tlnp 2>/dev/null | grep -E "[:.]$1[[:space:]]" | grep -qv sshd
+}
 
 case "${1:-}" in
 prepare)
+	if port_held_by_other "$SSHD_PORT"; then
+		die "port $SSHD_PORT is already held by another service; stop it before moving sshd there"
+	fi
+
 	[[ -f $BACKUP ]] || cp /etc/ssh/sshd_config "$BACKUP"
 
 	open_firewall "$SSHD_PORT"
@@ -62,7 +74,7 @@ prepare)
 	fi
 
 	sleep 1
-	listening_on "$SSHD_PORT" || die "sshd is not listening on $SSHD_PORT; investigate before continuing"
+	sshd_on "$SSHD_PORT" || die "sshd is not listening on $SSHD_PORT; investigate before continuing"
 
 	cat <<MSG
 
@@ -82,7 +94,7 @@ MSG
 	;;
 
 commit)
-	listening_on "$SSHD_PORT" || die "sshd is not on $SSHD_PORT; run prepare first"
+	sshd_on "$SSHD_PORT" || die "sshd is not on $SSHD_PORT; run prepare first"
 
 	# Refuse to strand anyone who is only connected over port 22.
 	if [[ "${SSH_CONNECTION:-}" == *" 22" ]]; then
@@ -94,9 +106,23 @@ commit)
 	systemctl reload ssh 2>/dev/null || systemctl reload sshd
 
 	sleep 1
-	listening_on "$SSHD_PORT" || die "sshd vanished from $SSHD_PORT; use the DO console"
-	if listening_on 22; then
-		echo "warning: something is still on port 22 — shh-chat will fail to bind" >&2
+	sshd_on "$SSHD_PORT" || die "sshd vanished from $SSHD_PORT; use the DO console"
+
+	# A stale listener from the socket-activation era survives both the reload
+	# and a restart, because it is orphaned (PPID 1) rather than owned by
+	# ssh.service. Report it precisely instead of claiming port 22 is free.
+	if ss -tln | grep -qE "[:.]22[[:space:]]"; then
+		cat <<MSG
+
+commit done, BUT port 22 is still held:
+
+$(ss -tlnp | grep -E "[:.]22[[:space:]]")
+
+That is usually an orphaned sshd left over from ssh.socket. Confirm it is not
+the live listener (systemctl show ssh.service -p MainPID), then kill its pid.
+shh-chat cannot bind port 22 until it is gone.
+MSG
+		exit 0
 	fi
 
 	cat <<MSG
@@ -104,11 +130,10 @@ commit)
 commit done. Port 22 is free and sshd is on $SSHD_PORT.
 
 Update anything that deploys to this droplet to use the new port:
-  - natasa-site/deploy.sh      rsync -e 'ssh -p $SSHD_PORT' / ssh -p $SSHD_PORT
-  - ourbit GitHub secrets      add -p $SSHD_PORT to its ssh and scp calls
+  - emberhollow/deploy/deploy.sh   rsync -e 'ssh -p $SSHD_PORT' and ssh -p $SSHD_PORT
 
-Then publish shh-chat on 22:
-  cd /root/shh-chat && SHH_PUBLIC_PORT=22 docker compose up -d --build
+Then give shh-chat port 22:
+  sed -i s/^SHH_PORT=.*/SHH_PORT=22/ /opt/shh-chat/env && systemctl restart shh-chat
 MSG
 	;;
 
@@ -117,7 +142,7 @@ rollback)
 	sshd -t || die "sshd config invalid; fix $CONF by hand via the DO console"
 	systemctl reload ssh 2>/dev/null || systemctl reload sshd
 	sleep 1
-	listening_on 22 && echo "rolled back: sshd is on 22 again" || die "sshd not on 22; use the DO console"
+	sshd_on 22 && echo "rolled back: sshd is on 22 again" || die "sshd not on 22; use the DO console"
 	;;
 
 *)
