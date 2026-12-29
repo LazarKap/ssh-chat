@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ssh — chat over SSH</title>
+<meta name="description" content="Group chat you reach with one command. Your SSH key is your account — no install, no signup form, no password.">
+<meta property="og:title" content="ssh you@chat.lahzar.com">
+<meta property="og:description" content="Group chat in your terminal. Your SSH key is your account.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<style>
+  :root{
+    --ground:#f7f8fa;--raised:#fff;--line:#e2e6ed;
+    --ink:#161a22;--soft:#4d5566;--dim:#79808f;
+    --pink:#d6336c;--blue:#2563eb;--green:#0f9d63;
+    --shadow:0 1px 2px rgba(16,20,32,.05),0 10px 34px rgba(16,20,32,.08);
+  }
+  @media (prefers-color-scheme:dark){:root{
+    --ground:#0b0e14;--raised:#12161f;--line:#232a36;
+    --ink:#e7eaf0;--soft:#a6adbb;--dim:#6f7788;
+    --pink:#ec4899;--blue:#60a5fa;--green:#34d399;
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 16px 44px rgba(0,0,0,.45);
+  }}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ground);color:var(--ink);
+    font:400 16px/1.65 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 22px}
+  img{max-width:100%;height:auto;display:block}
+
+  header{padding:92px 0 10px;text-align:center}
+  .eyebrow{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--dim)}
+  h1{margin:20px 0 14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:clamp(23px,4.4vw,42px);font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+  h1 .at{color:var(--dim)} h1 .host{color:var(--pink)}
+  .sub{margin:0 auto 30px;max-width:54ch;color:var(--soft);font-size:17px}
+  .cmd{display:inline-flex;align-items:center;gap:12px;background:var(--raised);
+    border:1px solid var(--line);border-radius:10px;padding:11px 12px 11px 18px;
+    box-shadow:var(--shadow);font-family:ui-monospace,Menlo,monospace;font-size:14.5px}
+  button{font:inherit;font-size:12.5px;cursor:pointer;border:1px solid var(--line);
+    background:transparent;color:var(--dim);border-radius:7px;padding:5px 11px}
+  button:hover{color:var(--ink);border-color:var(--dim)}
+  button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+
+  section{padding:52px 0}
+  h2{margin:0 0 8px;font:600 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--dim)}
+  .lede{margin:0 0 26px;max-width:62ch;color:var(--soft)}
+  figure{margin:0}
+  figcaption{margin-top:10px;font:12.5px ui-monospace,Menlo,monospace;color:var(--dim)}
+  .shot{border-radius:10px;box-shadow:var(--shadow);overflow:hidden}
+  .pair{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+
+  .grid{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .card{background:var(--raised);border:1px solid var(--line);border-radius:11px;padding:18px 20px}
+  .card h3{margin:0 0 6px;font-size:15px}
+  .card p{margin:0;color:var(--soft);font-size:14.5px;line-height:1.6}
+
+  .tablewrap{overflow-x:auto;background:var(--raised);border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:14.5px}
+  th,td{text-align:left;padding:10px 15px;border-bottom:1px solid var(--line)}
+  th{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--dim)}
+  td.c{font-family:ui-monospace,Menlo,monospace;color:var(--pink);white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+
+  footer{padding:54px 0 76px;text-align:center;color:var(--dim);font-size:14px;
+    border-top:1px solid var(--line);margin-top:40px}
+  a{color:var(--pink)}
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="eyebrow">no install · no password · no signup form</div>
+  <h1><span class="mono">ssh</span> you<span class="at">@</span><span class="host">chat.lahzar.com</span></h1>
+  <p class="sub">Group chat that lives in your terminal. The SSH key you already have is your account — one command and you are in the room.</p>
+  <div class="cmd"><span id="cmd">ssh you@chat.lahzar.com</span>
+    <button id="copy" type="button">Copy</button></div>
+</header>
+
+<main class="wrap">
+  <section>
+    <figure>
+      <div class="shot"><img src="03-room.svg" alt="The chat: rooms down the left, who is here, and the transcript"></div>
+      <figcaption>A real capture — every colour is what the program actually emits</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>First connection</h2>
+    <p class="lede">An unrecognised key walks three short screens. A key that has been here before skips all of it and lands straight in the transcript.</p>
+    <div class="pair">
+      <figure><div class="shot"><img src="01-welcome.svg" alt="Welcome screen"></div>
+        <figcaption>What this is</figcaption></figure>
+      <figure><div class="shot"><img src="02-nick.svg" alt="Pick a nick, prefilled from the ssh login name"></div>
+        <figcaption>The name before the @ is offered — prefilled, not forced</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>What you get</h2>
+    <div class="grid">
+      <div class="card"><h3>Your key is your account</h3>
+        <p>Nothing to remember, nothing to leak, no password reset flow. Connect from another machine with the same key and you are simply you.</p></div>
+      <div class="card"><h3>Rooms with history</h3>
+        <p>Four channels that keep what was said. Unread counts in the sidebar, and a marker on any line that mentions you.</p></div>
+      <div class="card"><h3>Everyone, live</h3>
+        <p>See who is here as they arrive and leave, and <span class="mono">marko is typing…</span> as it happens.</p></div>
+      <div class="card"><h3>Runs where the others can't</h3>
+        <p>Port 22 is open on networks that block everything else. Works over a terrible connection, from a phone, from a jump box.</p></div>
+      <div class="card"><h3>Pick your colour</h3>
+        <p><span class="mono">/color pink</span> or any hex. Stored on your account, so it follows you and recolours what you already said.</p></div>
+      <div class="card"><h3>One static binary</h3>
+        <p>9&nbsp;MB of Go with pure-Go SQLite. No libc, no database server, nothing to install on the host.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Commands</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td class="c">/nick &lt;name&gt;</td><td>Rename yourself — your past messages follow you</td></tr>
+        <tr><td class="c">/color pink</td><td>17 names, or a hex like <span class="mono">#ff8800</span></td></tr>
+        <tr><td class="c">/me waves</td><td>Emote</td></tr>
+        <tr><td class="c">/who</td><td>Who is online right now</td></tr>
+        <tr><td class="c">/invite</td><td>Prints the command to send a friend</td></tr>
+        <tr><td class="c">/notify</td><td><span class="mono">all</span>, <span class="mono">mention</span> or <span class="mono">off</span></td></tr>
+        <tr><td class="c">/clear</td><td>Clears your view — history stays on the server</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</main>
+
+<footer>
+  <p class="mono" style="font-size:15px;color:var(--ink)">ssh you@chat.lahzar.com</p>
+  <p>Go · wish · Bubble Tea · SQLite —
+    <a href="https://github.com/LazarKap/ssh-chat">source on GitHub</a></p>
+</footer>
+
+<script>
+  document.getElementById('copy').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(document.getElementById('cmd').textContent);
+      btn.textContent = 'Copied';
+    } catch { btn.textContent = 'Press ⌘C'; }
+    setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+  });
+</script>
+</body>
+</html>

@@ -14,6 +14,11 @@ cd "$(dirname "$0")"
 echo "Building for linux/amd64 ..."
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o build/ssh-chat .
 
+echo "Shipping the landing page ..."
+# Screenshots live in docs/ for the README; the site serves its own copies.
+cp docs/01-welcome.svg docs/02-nick.svg docs/03-room.svg web/
+rsync -az -e "ssh -p $SSH_PORT" web/ "$HOST:/var/www/chat/"
+
 echo "Shipping to $HOST (ssh port $SSH_PORT) ..."
 rsync -az -e "ssh -p $SSH_PORT" build/ssh-chat deploy/ssh-chat.service deploy/setup.sh deploy/take-port-22.sh \
 	"$HOST:$DIR/"

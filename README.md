@@ -15,6 +15,9 @@ ssh you@chat.lahzar.com
 [![Static binary](https://img.shields.io/badge/deploy-single%20static%20binary-10b981?style=flat-square)](#deploying)
 [![License](https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square)](#license)
 
+**[chat.lahzar.com](https://chat.lahzar.com)** — the same hostname serves the
+landing page on 443 and the chat itself on 22.
+
 <img src="docs/03-room.svg" alt="The room: channels, who is here, and the transcript" width="100%">
 
 </div>
@@ -168,6 +171,7 @@ that locks you out is removing port 22 before the replacement is proven:
 | File | What's in it |
 |---|---|
 | `main.go` | SSH server wiring and the broadcast hub |
+| `web/` | The landing page Caddy serves at `https://chat.lahzar.com` |
 | `onboard.go` | First-run wizard: welcome, nick, ready |
 | `tui.go` | The chat: channels, transcript, composer |
 | `styles.go` | Shared palette — named tones, not raw colours |
