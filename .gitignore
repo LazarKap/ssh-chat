@@ -1,5 +1,6 @@
-# compiled binary
+# compiled binaries
 /shh-chat
+/build/
 
 # runtime state: the SQLite database and the generated SSH host key
 /data/

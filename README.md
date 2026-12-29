@@ -25,7 +25,8 @@ signs you straight in.
 - **Mouse support** — click a channel to jump to it, scroll the transcript with
   the wheel. Keyboard works too: `tab` / `shift+tab` to cycle channels.
 - **Colour** — per-user colours so people stay recognisable at a glance.
-- **One static binary.** Pure-Go SQLite, so no libc, no database server.
+- **One static binary.** Pure-Go SQLite, so no libc, no database server, and
+  nothing to install on the host but the file itself.
 
 ## Running it locally
 
@@ -50,19 +51,40 @@ warning.
 
 ## Deploying
 
-The droplet's real `sshd` already owns port 22, so this listens on 2222:
+It ships as one static binary under systemd — no Docker, no runtime deps.
 
 ```sh
-./deploy.sh                      # defaults to root@139.59.153.121
-SHH_SERVER=root@1.2.3.4 ./deploy.sh
+./deploy.sh root@164.92.249.93        # cross-compiles and ships
 ```
 
-That rsyncs the source and runs `docker compose up -d --build` on the server.
-Data lives in a named volume, so rebuilds don't lose accounts or history.
+First time only, on the server: `/opt/shh-chat/setup.sh` creates the `shh`
+user, installs the unit and opens the port.
 
-To eventually get the clean `ssh you@chat.shh` with no `-p`, either move the
-host's `sshd` to another port and change the published port to `22:2222`, or
-give the chat its own droplet.
+### Taking port 22
+
+`ssh you@chat.shh` with no `-p` means literally port 22, which the host's own
+`sshd` owns. `deploy/take-port-22.sh` moves sshd aside, in two phases, because
+the dangerous step is removing port 22 before the new port is proven:
+
+```sh
+./take-port-22.sh prepare     # sshd on BOTH 22 and 2222, ufw opened
+# verify `ssh -p 2222 root@host` in a separate terminal, LEAVE IT OPEN
+./take-port-22.sh commit      # drop 22, freeing it
+./take-port-22.sh rollback    # undo
+```
+
+Two things make this bite if done by hand, and both are handled:
+
+- Ubuntu's `ufw allow OpenSSH` opens **port 22 only** and does not follow sshd
+  to a new port, so moving sshd without opening 2222 first locks you out.
+- On Debian/Ubuntu, `ssh.socket` overrides `Port` in `sshd_config`, so a plain
+  reload silently keeps listening on 22 alone.
+
+DigitalOcean's **Web Console** (Droplet → Access) reaches the machine without
+sshd at all. That is the recovery path — know where it is before you start.
+
+Afterwards, anything deploying to that droplet needs the new port, including
+this project (`SSH_PORT=2222 ./deploy.sh`).
 
 ## Layout
 

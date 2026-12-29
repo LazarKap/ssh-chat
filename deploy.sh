@@ -1,21 +1,31 @@
 #!/bin/bash
-# Deploys shh-chat to the droplet and rebuilds the container there.
+# Build and ship shh-chat to the droplet. Usage: ./deploy.sh [root@host]
+#
+# SSH_PORT is the port the SERVER'S sshd is on — set it to 2222 after you have
+# run take-port-22.sh, since this script can no longer reach the box on 22.
 set -euo pipefail
 
-SERVER="${SHH_SERVER:-root@139.59.153.121}"
-REMOTE_PATH="${SHH_REMOTE_PATH:-/root/shh-chat}"
+HOST="${1:-${SHH_SERVER:-root@164.92.249.93}}"
+SSH_PORT="${SSH_PORT:-22}"
+DIR=/opt/shh-chat
 
-echo "Syncing source to $SERVER:$REMOTE_PATH ..."
-rsync -avz --delete \
-  --exclude '.git' \
-  --exclude '.DS_Store' \
-  --exclude 'data' \
-  --exclude 'shh-chat' \
-  ./ "$SERVER:$REMOTE_PATH/"
+cd "$(dirname "$0")"
 
-echo "Rebuilding and restarting ..."
-ssh "$SERVER" "cd $REMOTE_PATH && docker compose up -d --build"
+echo "Building for linux/amd64 ..."
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o build/shh-chat .
 
-echo
-echo "Done. Connect with:"
-echo "  ssh -p 2222 anyname@${SERVER#*@}"
+echo "Shipping to $HOST (ssh port $SSH_PORT) ..."
+rsync -az -e "ssh -p $SSH_PORT" build/shh-chat deploy/shh-chat.service deploy/setup.sh deploy/take-port-22.sh \
+	"$HOST:$DIR/"
+
+ssh -p "$SSH_PORT" "$HOST" "
+	set -e
+	chmod +x $DIR/shh-chat $DIR/setup.sh $DIR/take-port-22.sh
+	chown shh:shh $DIR/shh-chat 2>/dev/null || true
+	install -m644 $DIR/shh-chat.service /etc/systemd/system/shh-chat.service
+	systemctl daemon-reload
+	systemctl restart shh-chat
+	sleep 1
+	systemctl is-active shh-chat
+"
+echo "deployed"
