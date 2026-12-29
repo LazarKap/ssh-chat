@@ -75,18 +75,46 @@ func (s *Store) UserByKey(pubkey string) (*User, error) {
 	return &u, nil
 }
 
-var usernameRE = regexp.MustCompile(`^[a-z0-9_-]{2,16}$`)
+var usernameRE = regexp.MustCompile(`^[a-z0-9_-]+$`)
 
-// ErrTaken and ErrBadUsername are shown to the user verbatim during signup.
+// ErrTaken and ErrBadUsername are shown during signup. Bad nicks come back as
+// a nickError, which matches ErrBadUsername but carries the specific reason, so
+// onboarding can diagnose the problem instead of restating the rules.
 var (
-	ErrTaken       = errors.New("that name is already taken")
-	ErrBadUsername = errors.New("2-16 chars, lowercase letters, numbers, _ or - only")
+	ErrTaken       = errors.New("that nick is already taken")
+	ErrBadUsername = errors.New("invalid nick")
 )
+
+// nickError explains exactly what is wrong with a nick.
+type nickError struct{ reason string }
+
+func (e nickError) Error() string { return e.reason }
+
+// Is makes errors.Is(err, ErrBadUsername) true for every specific reason.
+func (e nickError) Is(target error) bool { return target == ErrBadUsername }
+
+// validateNick returns nil, or a nickError naming the single thing to fix.
+// Case is normalised before this runs, so capitals are never an error.
+func validateNick(n string) error {
+	switch {
+	case n == "":
+		return nickError{"pick something"}
+	case len([]rune(n)) < 2:
+		return nickError{"too short — 2 characters at least"}
+	case len([]rune(n)) > 16:
+		return nickError{"too long — 16 characters at most"}
+	case strings.ContainsAny(n, " \t"):
+		return nickError{"no spaces — try _ or - instead"}
+	case !usernameRE.MatchString(n):
+		return nickError{"letters, numbers, _ and - only"}
+	}
+	return nil
+}
 
 func (s *Store) CreateUser(pubkey, username string) (*User, error) {
 	username = strings.ToLower(strings.TrimSpace(username))
-	if !usernameRE.MatchString(username) {
-		return nil, ErrBadUsername
+	if err := validateNick(username); err != nil {
+		return nil, err
 	}
 	res, err := s.db.Exec(`INSERT INTO users (username, pubkey) VALUES (?, ?)`, username, pubkey)
 	if err != nil {

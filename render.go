@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/ssh"
 	"github.com/muesli/termenv"
+	gossh "golang.org/x/crypto/ssh"
 )
 
 // sessionEnv lets termenv read the *client's* environment, so the colour
@@ -53,4 +54,22 @@ func sessionRenderer(s ssh.Session) *lipgloss.Renderer {
 	r := lipgloss.NewRenderer(s, termenv.WithEnvironment(env), termenv.WithUnsafe())
 	r.SetHasDarkBackground(true)
 	return r
+}
+
+// identity is everything a session knows about the key it signed in with: the
+// authorized-key string that keys the account row, plus the type and
+// fingerprint shown during onboarding so people can confirm which key they are
+// registering.
+type identity struct {
+	pubkey      string
+	keyType     string
+	fingerprint string
+}
+
+func newIdentity(key ssh.PublicKey) identity {
+	return identity{
+		pubkey:      string(gossh.MarshalAuthorizedKey(key)),
+		keyType:     key.Type(),
+		fingerprint: gossh.FingerprintSHA256(key),
+	}
 }

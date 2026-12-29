@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -111,5 +112,35 @@ func TestRecentIsPerChannelAndOrdered(t *testing.T) {
 	}
 	if len(tail) != 2 || tail[0].Body != "two" || tail[1].Body != "three" {
 		t.Fatalf("limit returned wrong window: %+v", tail)
+	}
+}
+
+// A rejected nick must say what is wrong, not restate the rules, so the
+// onboarding screen has something useful to show on its one error line.
+func TestNickErrorsAreSpecific(t *testing.T) {
+	cases := map[string]string{
+		"":                  "pick something",
+		"a":                 "too short",
+		"seventeen-chars-x": "too long",
+		"has space":         "no spaces",
+		"dot.dot":           "letters, numbers",
+	}
+	for nick, want := range cases {
+		err := validateNick(nick)
+		if err == nil {
+			t.Errorf("validateNick(%q): want an error, got nil", nick)
+			continue
+		}
+		if !errors.Is(err, ErrBadUsername) {
+			t.Errorf("validateNick(%q): want it to match ErrBadUsername, got %v", nick, err)
+		}
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("validateNick(%q) = %q, want it to mention %q", nick, err, want)
+		}
+	}
+	for _, ok := range []string{"ab", "lazar", "a_b-1", "sixteen-chars-ok"} {
+		if err := validateNick(ok); err != nil {
+			t.Errorf("validateNick(%q): want nil, got %v", ok, err)
+		}
 	}
 }

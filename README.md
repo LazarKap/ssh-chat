@@ -7,14 +7,19 @@ password — the SSH key you connect with *is* your account.
 ssh -p 2222 anyname@your-server
 ```
 
-First connection with an unrecognised key drops you into a one-field signup:
-pick a username, press enter, you're in. Every connection after that signs you
-in automatically.
+First connection with an unrecognised key opens a short onboarding: a screen
+explaining what this is, then one question — pick your nick — then a summary of
+your account and the controls. Every connection after that skips all of it and
+signs you straight in.
 
 ## What it does
 
 - **Key-based accounts.** Your public key is the identity. Nothing to remember,
   nothing to leak, no password reset flow.
+- **Onboarding and nick registration** on first connect, in the same stepped-box
+  style as [dayline](https://github.com/LazarKap/dayline)'s first-run setup. It
+  shows the fingerprint of the key you're registering, and a rejected nick tells
+  you what's actually wrong with it rather than restating the rules.
 - **Channels** with persistent history (`#general`, `#random`, `#dev`, `#help`).
 - **Live presence** — the sidebar shows who is connected right now.
 - **Mouse support** — click a channel to jump to it, scroll the transcript with
@@ -64,9 +69,11 @@ give the chat its own droplet.
 | File         | What's in it                                           |
 |--------------|--------------------------------------------------------|
 | `main.go`    | SSH server wiring and the broadcast hub                 |
-| `tui.go`     | The Bubble Tea model: signup, channels, transcript      |
-| `render.go`  | Per-session colour setup                                |
-| `db.go`      | SQLite schema and queries                               |
+| `onboard.go` | First-run wizard: welcome, nick registration, ready     |
+| `tui.go`     | The chat itself: channels, transcript, composer         |
+| `styles.go`  | Shared palette — named tones, not raw colours           |
+| `render.go`  | Per-session renderer and key identity                   |
+| `db.go`      | SQLite schema, queries, nick validation                 |
 
 Adding a channel is one line — the `channels` slice at the top of `db.go`.
 

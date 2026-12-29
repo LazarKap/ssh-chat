@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"hash/fnv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -22,67 +21,20 @@ const (
 // presenceMsg carries the current online roster to every session.
 type presenceMsg []string
 
-// Usernames get a stable colour so people stay recognisable at a glance.
-var nameColors = []lipgloss.Color{"81", "212", "78", "215", "141", "209", "117", "180"}
-
-// styles is built per session. The package-level lipgloss renderer probes the
-// server process's own stdout, which is not a terminal under Docker or
-// systemd, so it would strip every colour. A renderer made from the SSH
-// session detects the *client's* terminal instead.
-type styles struct {
-	title    lipgloss.Style
-	heading  lipgloss.Style
-	item     lipgloss.Style
-	active   lipgloss.Style
-	dim      lipgloss.Style
-	divider  lipgloss.Style
-	errored  lipgloss.Style
-	box      lipgloss.Style
-	dot      string
-	nameBase lipgloss.Style
-}
-
-func newStyles(r *lipgloss.Renderer) styles {
-	var (
-		accent  = lipgloss.Color("212")
-		subtle  = lipgloss.Color("240")
-		bright  = lipgloss.Color("252")
-		bgPanel = lipgloss.Color("236")
-		white   = lipgloss.Color("231")
-	)
-	return styles{
-		title: r.NewStyle().Bold(true).Foreground(white).
-			Background(accent).Padding(0, 1),
-		heading: r.NewStyle().Bold(true).Foreground(subtle),
-		item:    r.NewStyle().Foreground(bright).PaddingLeft(1),
-		active: r.NewStyle().Bold(true).Foreground(white).
-			Background(bgPanel).PaddingLeft(1),
-		dim:     r.NewStyle().Foreground(subtle),
-		divider: r.NewStyle().Foreground(lipgloss.Color("238")),
-		errored: r.NewStyle().Foreground(lipgloss.Color("203")),
-		box: r.NewStyle().Border(lipgloss.RoundedBorder()).
-			BorderForeground(accent).Padding(1, 3),
-		dot:      r.NewStyle().Foreground(lipgloss.Color("78")).Render("●"),
-		nameBase: r.NewStyle().Bold(true),
-	}
-}
-
-func (st styles) name(n string) lipgloss.Style {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(n))
-	return st.nameBase.Foreground(nameColors[int(h.Sum32())%len(nameColors)])
-}
-
 type model struct {
-	store  *Store
-	hub    *Hub
-	cl     *client
-	st     styles
-	pubkey string
-	user   *User // nil until signup completes
+	store *Store
+	hub   *Hub
+	cl    *client
+	st    styles
 
-	name      textinput.Model // signup field
-	signupErr string
+	pubkey      string
+	keyType     string
+	fingerprint string
+	user        *User // nil until the nick is registered
+
+	stage   int
+	nick    textinput.Model
+	nickErr error
 
 	channel  int
 	msgs     map[string][]Message
@@ -94,34 +46,36 @@ type model struct {
 	ready         bool
 }
 
-func newModel(store *Store, hub *Hub, cl *client, st styles, pubkey string, user *User) model {
-	name := textinput.New()
-	name.Placeholder = "pick a username"
-	name.CharLimit = 16
-	name.Width = 24
-	name.Prompt = "› "
+func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *User) model {
+	nick := textinput.New()
+	nick.Placeholder = "nick"
+	nick.CharLimit = 16
+	nick.Width = 24
+	nick.Prompt = "› "
 
 	compose := textinput.New()
 	compose.CharLimit = charLimit
 	compose.Prompt = "› "
 
 	m := model{
-		store: store, hub: hub, cl: cl, st: st, pubkey: pubkey, user: user,
-		name: name, compose: compose,
+		store: store, hub: hub, cl: cl, st: st,
+		pubkey: id.pubkey, keyType: id.keyType, fingerprint: id.fingerprint,
+		user: user,
+		nick: nick, compose: compose,
 		msgs: map[string][]Message{},
 	}
-	if user == nil {
-		m.name.Focus()
-	} else {
+
+	// A key we already know never sees the wizard again.
+	if user != nil {
+		m.stage = stageChat
 		m.compose.Focus()
+	} else {
+		m.stage = stageWelcome
 	}
 	return m
 }
 
 func (m model) Init() tea.Cmd { return textinput.Blink }
-
-// signedUp reports whether this session has an account yet.
-func (m model) signedUp() bool { return m.user != nil }
 
 // bodyH is the height shared by the sidebar and the transcript.
 func (m model) bodyH() int {
@@ -163,7 +117,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.viewport = viewport.New(chatW, chatH)
 			m.ready = true
-			m.loadChannel()
+			if m.stage == stageChat {
+				m.loadChannel()
+			}
 		}
 		if w := chatW - 4; w > 0 {
 			m.compose.Width = w
@@ -177,8 +133,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case Message:
+		// Arrives even mid-onboarding, so the room is already populated by the
+		// time the wizard hands over.
 		m.msgs[msg.Channel] = append(m.msgs[msg.Channel], msg)
-		if msg.Channel == channels[m.channel] {
+		if m.stage == stageChat && msg.Channel == channels[m.channel] {
 			atBottom := m.viewport.AtBottom()
 			m.renderMessages()
 			if atBottom {
@@ -188,12 +146,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tea.KeyMsg:
-		switch msg.String() {
-		case "ctrl+c", "ctrl+d":
+		if msg.String() == "ctrl+c" || msg.String() == "ctrl+d" {
 			return m, tea.Quit
 		}
-		if !m.signedUp() {
-			return m.updateSignup(msg)
+		if m.stage != stageChat {
+			return m.updateOnboard(msg)
 		}
 		switch msg.String() {
 		case "tab":
@@ -205,7 +162,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 	case tea.MouseMsg:
-		if !m.signedUp() {
+		if m.stage != stageChat {
 			return m, nil
 		}
 		// A click on the sidebar's channel rows jumps straight to that channel.
@@ -221,9 +178,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, cmd
 	}
 
-	if !m.signedUp() {
+	if m.stage != stageChat {
 		var cmd tea.Cmd
-		m.name, cmd = m.name.Update(msg)
+		m.nick, cmd = m.nick.Update(msg)
 		return m, cmd
 	}
 
@@ -236,28 +193,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-func (m model) updateSignup(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.String() == "enter" {
-		user, err := m.store.CreateUser(m.pubkey, m.name.Value())
-		if err != nil {
-			m.signupErr = err.Error()
-			return m, nil
-		}
-		m.user = user
-		m.signupErr = ""
-		m.name.Blur()
-		m.compose.Focus()
-		m.hub.setName(m.cl, user.Username)
-		m.loadChannel()
-		m.renderMessages()
-		m.viewport.GotoBottom()
-		return m, textinput.Blink
-	}
-	var cmd tea.Cmd
-	m.name, cmd = m.name.Update(msg)
-	return m, cmd
-}
-
 func (m model) switchChannel(i int) model {
 	m.channel = (i + len(channels)) % len(channels)
 	m.loadChannel()
@@ -266,8 +201,8 @@ func (m model) switchChannel(i int) model {
 	return m
 }
 
-// send posts the composer's contents and broadcasts it to every session,
-// this one included, so the local echo and everyone else's view agree.
+// send posts the composer's contents and broadcasts it to every session, this
+// one included, so the local echo and everyone else's view agree.
 func (m *model) send() tea.Cmd {
 	body := strings.TrimSpace(m.compose.Value())
 	if body == "" {
@@ -314,8 +249,8 @@ func (m model) View() string {
 	if !m.ready {
 		return "\n  connecting…"
 	}
-	if !m.signedUp() {
-		return m.signupView()
+	if m.stage != stageChat {
+		return m.onboardView()
 	}
 
 	body := lipgloss.JoinHorizontal(lipgloss.Top,
@@ -329,7 +264,7 @@ func (m model) View() string {
 }
 
 func (m model) header() string {
-	left := m.st.title.Render("shh")
+	left := m.st.pill("shh", "shh")
 	right := m.st.dim.Render(
 		fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online)))
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 1
@@ -351,28 +286,10 @@ func (m model) sidebar() string {
 	}
 	b.WriteString("\n" + m.st.heading.Render(" ONLINE") + "\n")
 	for _, name := range m.online {
-		b.WriteString(" " + m.st.dot + " " + m.st.name(name).Render(name) + "\n")
+		b.WriteString(" " + m.st.dot("ok") + " " + m.st.name(name).Render(name) + "\n")
 	}
 	return lipgloss.NewStyle().
 		Width(sidebarW).
 		Height(m.bodyH()).
 		Render(b.String())
-}
-
-func (m model) signupView() string {
-	lines := []string{
-		m.st.title.Render(" welcome to shh "),
-		"",
-		"Your SSH key isn't registered yet, so this is your signup.",
-		m.st.dim.Render("No email, no password — the key you connected with is your account."),
-		"",
-		m.name.View(),
-	}
-	if m.signupErr != "" {
-		lines = append(lines, "", m.st.errored.Render("✗ "+m.signupErr))
-	}
-	lines = append(lines, "", m.st.dim.Render("enter to continue · ctrl+c to quit"))
-
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
-		m.st.box.Render(strings.Join(lines, "\n")))
 }

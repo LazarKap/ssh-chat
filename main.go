@@ -14,8 +14,6 @@ import (
 	"github.com/charmbracelet/wish/activeterm"
 	bm "github.com/charmbracelet/wish/bubbletea"
 	"github.com/charmbracelet/wish/logging"
-	gossh "golang.org/x/crypto/ssh"
-
 	"github.com/muesli/termenv"
 )
 
@@ -134,10 +132,9 @@ func main() {
 
 func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 	return func(s ssh.Session) *tea.Program {
-		// The authorized-key string is the account's identity.
-		key := string(gossh.MarshalAuthorizedKey(s.PublicKey()))
+		id := newIdentity(s.PublicKey())
 
-		user, err := store.UserByKey(key)
+		user, err := store.UserByKey(id.pubkey)
 		if err != nil {
 			wish.Fatalln(s, "database error:", err)
 			return nil
@@ -151,7 +148,7 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 		st := newStyles(sessionRenderer(s))
 
 		opts := append(bm.MakeOptions(s), tea.WithAltScreen(), tea.WithMouseCellMotion())
-		p := tea.NewProgram(newModel(store, hub, c, st, key, user), opts...)
+		p := tea.NewProgram(newModel(store, hub, c, st, id, user), opts...)
 		c.prog = p
 		hub.add(c)
 
