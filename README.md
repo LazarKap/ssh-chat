@@ -7,10 +7,13 @@ password — the SSH key you connect with *is* your account.
 ssh -p 2222 anyname@your-server
 ```
 
-First connection with an unrecognised key opens a short onboarding: a screen
-explaining what this is, then one question — pick your nick — then a summary of
-your account and the controls. Every connection after that skips all of it and
-signs you straight in.
+The name before the `@` becomes your suggested nick, so `ssh lazar@...` offers
+`lazar` — prefilled, not forced, because people type a name just to try the
+command. Change it any time with `/nick`.
+
+First connection with an unrecognised key opens a short onboarding: what this
+is, confirm your nick, then the controls. Every connection after that skips all
+of it and signs you straight in.
 
 ## What it does
 
@@ -22,8 +25,10 @@ signs you straight in.
   you what's actually wrong with it rather than restating the rules.
 - **Channels** with persistent history (`#general`, `#random`, `#dev`, `#help`).
 - **Live presence** — the sidebar shows who is connected right now.
-- **Mouse support** — click a channel to jump to it, scroll the transcript with
-  the wheel. Keyboard works too: `tab` / `shift+tab` to cycle channels.
+- **Keyboard first** — `tab` / `shift+tab` cycle channels, `enter` sends.
+  Clicking a channel and scrolling with the wheel work too.
+- **Slash commands** — `/nick <name>` to rename (past messages follow you, since
+  they reference your account rather than your name), `/help` for the list.
 - **Colour** — per-user colours so people stay recognisable at a glance.
 - **One static binary.** Pure-Go SQLite, so no libc, no database server, and
   nothing to install on the host but the file itself.

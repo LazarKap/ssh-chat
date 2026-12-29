@@ -64,12 +64,14 @@ type identity struct {
 	pubkey      string
 	keyType     string
 	fingerprint string
+	login       string // the name they typed before the @
 }
 
-func newIdentity(key ssh.PublicKey) identity {
+func newIdentity(key ssh.PublicKey, login string) identity {
 	return identity{
 		pubkey:      string(gossh.MarshalAuthorizedKey(key)),
 		keyType:     key.Type(),
 		fingerprint: gossh.FingerprintSHA256(key),
+		login:       login,
 	}
 }

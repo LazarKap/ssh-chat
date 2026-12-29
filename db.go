@@ -131,6 +131,40 @@ func (s *Store) CreateUser(pubkey, username string) (*User, error) {
 	return &User{ID: id, Username: username}, nil
 }
 
+// Rename changes a nick in place. Messages reference the user by id, so past
+// messages follow the new name automatically.
+func (s *Store) Rename(u *User, nick string) error {
+	nick = strings.ToLower(strings.TrimSpace(nick))
+	if err := validateNick(nick); err != nil {
+		return err
+	}
+	if nick == u.Username {
+		return nil
+	}
+	if _, err := s.db.Exec(`UPDATE users SET username = ? WHERE id = ?`, nick, u.ID); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ErrTaken
+		}
+		return err
+	}
+	u.Username = nick
+	return nil
+}
+
+// NickAvailable reports whether a nick is both valid and unclaimed. Used to
+// decide whether the SSH login name can be offered as the default.
+func (s *Store) NickAvailable(nick string) bool {
+	nick = strings.ToLower(strings.TrimSpace(nick))
+	if validateNick(nick) != nil {
+		return false
+	}
+	var n int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE username = ?`, nick).Scan(&n); err != nil {
+		return false
+	}
+	return n == 0
+}
+
 // Recent returns the last n messages in a channel, oldest first.
 func (s *Store) Recent(channel string, n int) ([]Message, error) {
 	rows, err := s.db.Query(`

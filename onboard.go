@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"hash/fnv"
+	"regexp"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -10,8 +11,7 @@ import (
 )
 
 // Onboarding stages. A key we already know skips straight to stageChat; a new
-// one walks welcome → nick → ready, the same shape as dayline's first-run
-// wizard.
+// one walks welcome → nick → ready.
 const (
 	stageWelcome = iota
 	stageNick
@@ -19,13 +19,25 @@ const (
 	stageChat
 )
 
-// boxW matches dayline's wizard width; narrower terminals clamp to fit.
-const boxW = 72
+const boxW = 64
 
 func colorIndex(s string, n int) int {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(s))
 	return int(h.Sum32()) % n
+}
+
+var notNickChar = regexp.MustCompile(`[^a-z0-9_-]`)
+
+// suggestNick turns an SSH login name into a usable nick. People type
+// `ssh lazar@host` without meaning to pick a name, so this is only ever a
+// prefilled suggestion they can overwrite before pressing enter.
+func suggestNick(login string) string {
+	n := notNickChar.ReplaceAllString(strings.ToLower(login), "")
+	if len(n) > 16 {
+		n = n[:16]
+	}
+	return n
 }
 
 // updateOnboard handles keys for every stage before the chat itself.
@@ -64,13 +76,19 @@ func (m model) updateOnboard(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if m.stage == stageNick {
 		var cmd tea.Cmd
 		m.nick, cmd = m.nick.Update(msg)
-		// Clear a stale complaint as soon as they start fixing it.
 		if m.nickErr != nil {
-			m.nickErr = nil
+			m.nickErr = nil // clear the complaint as soon as they start fixing it
 		}
 		return m, cmd
 	}
 	return m, nil
+}
+
+// cta is the primary action: a filled key cap, not dim grey, so it reads as
+// the thing to press.
+func (m model) cta(key, action, quit string) string {
+	return m.st.pill("shh", " "+key+" ") + "  " + m.st.bold.Render(action) +
+		m.st.dim.Render("        "+quit)
 }
 
 func (m model) onboardView() string {
@@ -79,34 +97,29 @@ func (m model) onboardView() string {
 	switch m.stage {
 	case stageWelcome:
 		b = []string{
-			m.st.logo("chat that lives in your terminal"), "",
-			"Group chat you reach with one command. No app, no signup form,",
-			"no password — the SSH key you just connected with is your account.", "",
-			m.st.bar("chan", "Channels    ") + "  " + m.st.soft.Render("rooms with history, kept between visits"),
-			m.st.bar("ok", "Presence    ") + "  " + m.st.soft.Render("see who is connected right now"),
-			m.st.bar("key", "Your key    ") + "  " + m.st.soft.Render("signs you in automatically from now on"),
-			m.st.bar("you", "Mouse       ") + "  " + m.st.soft.Render("click a channel, scroll to read back"), "",
-			"Nothing is installed on your machine and nothing is stored there.",
-			"Close the laptop, reconnect from your phone, same conversation.", "",
-			m.st.dim.Render("One question, then you are in.   enter continue · esc quit"),
+			m.st.logo("chat over ssh"), "",
+			"Your SSH key is your account. No app, no password,",
+			"nothing installed on your machine.", "",
+			m.st.bar("chan", "Channels") + m.st.soft.Render("   rooms with history"),
+			m.st.bar("ok", "Presence") + m.st.soft.Render("   who is online now"),
+			m.st.bar("key", "Your key") + m.st.soft.Render("   signs you in from now on"), "",
+			m.cta("enter", "continue", "esc quit"),
 		}
 
 	case stageNick:
 		b = []string{
 			m.st.logo("pick a nick"), "",
-			m.st.h("key", "Your nick") + m.st.dim.Render("  (how everyone sees you)"), "",
-			"This is the name on every message you send. It is bound to the",
-			"key below, so you keep it on every future connection.", "",
+			"Your name on every message.",
+			m.st.soft.Render("Change it any time with ") + m.st.fg("key").Render("/nick") + m.st.soft.Render(" once you are in."), "",
 			m.nick.View(), "",
-			m.st.dim.Render("2–16 characters · lowercase letters, numbers, _ or -"),
+			m.st.dim.Render("2–16 chars · a–z 0–9 _ -"),
 		}
 		if m.nickErr != nil {
-			b = append(b, "", m.st.h("err", "✗ "+m.nickErr.Error()))
+			b = append(b, m.st.h("err", "✗ "+m.nickErr.Error()))
 		}
 		b = append(b, "",
-			m.st.soft.Render("signing in with  ")+m.st.fg("key").Render(m.keyKind()),
-			m.st.dim.Render("  "+m.fingerprint), "",
-			m.st.dim.Render("enter continue · esc quit"),
+			m.st.dim.Render(m.keyKind()+"  "+m.fingerprint), "",
+			m.cta("enter", "continue", "esc quit"),
 		)
 
 	default: // stageReady
@@ -116,16 +129,13 @@ func (m model) onboardView() string {
 		}
 		b = []string{
 			m.st.logo("") + "  " + m.st.pill("ok", "ready"), "",
-			m.st.soft.Render("you are  ") + m.st.name(m.user.Username).Render(m.user.Username), "",
-			m.st.soft.Render("channels ") + strings.Join(chans, m.st.dim.Render(" · ")), "",
-			"Controls:",
-			m.st.dim.Render("  tab / shift+tab   switch channel"),
-			m.st.dim.Render("  click a channel   jump straight to it"),
-			m.st.dim.Render("  scroll            read back through history"),
-			m.st.dim.Render("  enter             send · ctrl+c quit"), "",
-			"Next time, " + m.st.bold.Render("ssh") + " in and your key signs you straight in —",
-			"you will not see this screen again.", "",
-			m.st.dim.Render("enter open shh"),
+			m.st.soft.Render("you are  ") + m.st.name(m.user.Username).Render(m.user.Username),
+			m.st.soft.Render("rooms    ") + strings.Join(chans, " "), "",
+			m.st.dim.Render("tab") + "  switch channel     " +
+				m.st.dim.Render("/nick") + "  rename yourself",
+			m.st.dim.Render("↑↓") + "   scroll             " +
+				m.st.dim.Render("ctrl+c") + " quit", "",
+			m.cta("enter", "open shh", ""),
 		}
 	}
 
@@ -144,10 +154,9 @@ func (m model) onboardView() string {
 	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, box)
 }
 
-// keyKind describes the key type in words, e.g. "ed25519 key".
+// keyKind describes the key in words, e.g. "ed25519 key".
 func (m model) keyKind() string {
-	kind := strings.TrimPrefix(m.keyType, "ssh-")
-	kind = strings.TrimSuffix(kind, "@openssh.com")
+	kind := strings.TrimSuffix(strings.TrimPrefix(m.keyType, "ssh-"), "@openssh.com")
 	if kind == "" {
 		return "ssh key"
 	}

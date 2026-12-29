@@ -132,7 +132,7 @@ func main() {
 
 func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 	return func(s ssh.Session) *tea.Program {
-		id := newIdentity(s.PublicKey())
+		id := newIdentity(s.PublicKey(), s.User())
 
 		user, err := store.UserByKey(id.pubkey)
 		if err != nil {

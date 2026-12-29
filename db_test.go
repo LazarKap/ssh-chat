@@ -144,3 +144,86 @@ func TestNickErrorsAreSpecific(t *testing.T) {
 		}
 	}
 }
+
+func TestRenameKeepsHistory(t *testing.T) {
+	s := testStore(t)
+	u, err := s.CreateUser("k", "oldname")
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if _, err := s.Post("general", u, "said before"); err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if err := s.Rename(u, "newname"); err != nil {
+		t.Fatalf("Rename: %v", err)
+	}
+	if u.Username != "newname" {
+		t.Errorf("Rename did not update the user: %q", u.Username)
+	}
+
+	// Messages reference the user by id, so old messages follow the new name.
+	got, err := s.Recent("general", 10)
+	if err != nil {
+		t.Fatalf("Recent: %v", err)
+	}
+	if len(got) != 1 || got[0].Username != "newname" {
+		t.Fatalf("history did not follow the rename: %+v", got)
+	}
+
+	// The key still maps to the same account under its new name.
+	found, _ := s.UserByKey("k")
+	if found == nil || found.Username != "newname" {
+		t.Fatalf("key lookup after rename: %+v", found)
+	}
+}
+
+func TestRenameRejectsTakenAndInvalid(t *testing.T) {
+	s := testStore(t)
+	a, _ := s.CreateUser("ka", "alice")
+	if _, err := s.CreateUser("kb", "bob"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	if err := s.Rename(a, "bob"); !errors.Is(err, ErrTaken) {
+		t.Errorf("rename to a taken nick: want ErrTaken, got %v", err)
+	}
+	if err := s.Rename(a, "no spaces"); !errors.Is(err, ErrBadUsername) {
+		t.Errorf("rename to an invalid nick: want ErrBadUsername, got %v", err)
+	}
+	if a.Username != "alice" {
+		t.Errorf("a failed rename changed the name anyway: %q", a.Username)
+	}
+	// Renaming to your own name is a no-op, not a UNIQUE violation.
+	if err := s.Rename(a, "alice"); err != nil {
+		t.Errorf("self-rename: want nil, got %v", err)
+	}
+}
+
+func TestNickAvailable(t *testing.T) {
+	s := testStore(t)
+	if _, err := s.CreateUser("k", "taken"); err != nil {
+		t.Fatalf("CreateUser: %v", err)
+	}
+	for nick, want := range map[string]bool{
+		"taken": false, "free": true, "a": false, "has space": false, "": false,
+	} {
+		if got := s.NickAvailable(nick); got != want {
+			t.Errorf("NickAvailable(%q) = %v, want %v", nick, got, want)
+		}
+	}
+}
+
+// The login name is a convenience, not a choice, so it must be sanitised.
+func TestSuggestNick(t *testing.T) {
+	for in, want := range map[string]string{
+		"lazar":                   "lazar",
+		"Lazar":                   "lazar",
+		"my.name":                 "myname",
+		"a-very-long-name-indeed": "a-very-long-name",
+		"!!!":                     "",
+		"":                        "",
+	} {
+		if got := suggestNick(in); got != want {
+			t.Errorf("suggestNick(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -42,6 +42,8 @@ type model struct {
 	viewport viewport.Model
 	compose  textinput.Model
 
+	notice string // transient feedback from a slash command
+
 	width, height int
 	ready         bool
 }
@@ -52,6 +54,13 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 	nick.CharLimit = 16
 	nick.Width = 24
 	nick.Prompt = "› "
+	// `ssh lazar@host` means they already typed a name; offer it rather than
+	// asking again. Only when it is usable — nobody meant to be called "root",
+	// and a name someone else already has would just bounce.
+	if sug := suggestNick(id.login); sug != "" && sug != "root" && store.NickAvailable(sug) {
+		nick.SetValue(sug)
+		nick.CursorEnd()
+	}
 
 	compose := textinput.New()
 	compose.CharLimit = charLimit
@@ -152,6 +161,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.stage != stageChat {
 			return m.updateOnboard(msg)
 		}
+		m.notice = "" // any keypress dismisses the last command's feedback
 		switch msg.String() {
 		case "tab":
 			return m.switchChannel(m.channel + 1), nil
@@ -210,6 +220,10 @@ func (m *model) send() tea.Cmd {
 	}
 	m.compose.SetValue("")
 
+	if strings.HasPrefix(body, "/") {
+		return m.command(body)
+	}
+
 	posted, err := m.store.Post(channels[m.channel], m.user, body)
 	if err != nil {
 		return nil
@@ -219,6 +233,44 @@ func (m *model) send() tea.Cmd {
 		hub.broadcast(posted)
 		return nil
 	}
+}
+
+// command runs a slash command. Feedback goes to the notice line rather than
+// into the channel, so nobody else sees a failed rename.
+func (m *model) command(line string) tea.Cmd {
+	name, arg, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
+	arg = strings.TrimSpace(arg)
+
+	switch name {
+	case "nick":
+		if arg == "" {
+			m.notice = "usage: /nick <new-name>"
+			return nil
+		}
+		was := m.user.Username
+		if err := m.store.Rename(m.user, arg); err != nil {
+			m.notice = "✗ " + err.Error()
+			return nil
+		}
+		m.hub.setName(m.cl, m.user.Username)
+		// Cached messages carry the old name, so drop them and read back.
+		m.msgs = map[string][]Message{}
+		m.loadChannel()
+		m.renderMessages()
+		m.viewport.GotoBottom()
+		m.notice = was + " is now " + m.user.Username
+		return nil
+
+	case "help":
+		m.notice = "/nick <name> rename · /help this · ctrl+c quit"
+		return nil
+
+	case "quit":
+		return tea.Quit
+	}
+
+	m.notice = "unknown command: /" + name + "  (try /help)"
+	return nil
 }
 
 func (m *model) renderMessages() {
@@ -259,8 +311,11 @@ func (m model) View() string {
 		m.viewport.View(),
 	)
 
-	help := m.st.dim.Render("tab switch · click a channel · scroll to read · ctrl+c quit")
-	return strings.Join([]string{m.header(), body, m.compose.View(), help}, "\n")
+	footer := m.st.dim.Render("tab switch · /nick rename · /help · ctrl+c quit")
+	if m.notice != "" {
+		footer = m.st.fg("warn").Render(m.notice)
+	}
+	return strings.Join([]string{m.header(), body, m.compose.View(), footer}, "\n")
 }
 
 func (m model) header() string {
