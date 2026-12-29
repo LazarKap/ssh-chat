@@ -68,7 +68,8 @@ func (m model) updateOnboard(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.loadChannel()
 			m.renderMessages()
 			m.viewport.GotoBottom()
-			return m, m.compose.Focus()
+			return m, tea.Batch(m.compose.Focus(),
+				m.announce(m.user.Username+" joined"))
 		}
 		return m, nil
 	}

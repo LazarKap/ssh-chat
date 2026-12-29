@@ -41,8 +41,24 @@ binary instead of a 500 MB Electron app.
 | 🟢 **Live presence** | See who's connected right now, updating as people come and go. |
 | 🎨 **Colour** | Per-user colours so people stay recognisable at a glance. |
 | ⌨️ **Keyboard-first** | `tab` cycles channels, `↑↓` scrolls, `enter` sends. No mouse capture, so your terminal's own text selection still works. |
-| ✏️ **`/nick`** | Rename yourself any time. Messages reference your account, not your name, so your history follows you. |
+| ✏️ **Slash commands** | `/nick` rename · `/color` recolour yourself · `/me` emote · `/who` · `/clear` · `/help` |
+| ⌨️ **Typing indicators** | See `marko is typing…` as it happens. |
+| 🔔 **Unread markers** | A dot on any channel with messages you haven't seen. |
+| 📣 **Mentions** | Lines containing `@yournick` get a marker down the side. |
 | 📦 **One static binary** | Pure-Go SQLite. No libc, no database server, nothing to install on the host. |
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/nick <name>` | Rename yourself — past messages follow you |
+| `/color <hex\|name>` | Set your colour: `/color pink` or `/color #ff8800`, `/color reset` to undo |
+| `/me <action>` | Emote: `/me waves` |
+| `/who` | List who's online |
+| `/clear` | Clear your view (history stays on the server) |
+| `/help` | The list above |
+
+Named colours: `red orange amber yellow lime green teal cyan sky blue indigo violet purple pink rose white grey`
 
 ## How it works
 

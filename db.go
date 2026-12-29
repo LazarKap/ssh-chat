@@ -17,9 +17,18 @@ var channels = []string{"general", "random", "dev", "help"}
 type Message struct {
 	Channel  string
 	Username string
+	Color    string // stored preference; empty means "derive it from the name"
+	Kind     string // msg | emote | system
 	Body     string
 	At       time.Time
 }
+
+// Message kinds.
+const (
+	KindMsg    = "msg"
+	KindEmote  = "emote"
+	KindSystem = "system"
+)
 
 type Store struct{ db *sql.DB }
 
@@ -28,12 +37,14 @@ CREATE TABLE IF NOT EXISTS users (
 	id       INTEGER PRIMARY KEY,
 	username TEXT UNIQUE NOT NULL,
 	pubkey   TEXT UNIQUE NOT NULL,
+	color    TEXT NOT NULL DEFAULT '',
 	joined   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS messages (
 	id      INTEGER PRIMARY KEY,
 	channel TEXT NOT NULL,
 	user_id INTEGER NOT NULL REFERENCES users(id),
+	kind    TEXT NOT NULL DEFAULT 'msg',
 	body    TEXT NOT NULL,
 	at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -49,7 +60,43 @@ func openStore(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
+	// SQLite has no ADD COLUMN IF NOT EXISTS, so databases created before these
+	// columns existed pick them up here.
+	for _, m := range []struct{ table, col, ddl string }{
+		{"users", "color", "ALTER TABLE users ADD COLUMN color TEXT NOT NULL DEFAULT ''"},
+		{"messages", "kind", "ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'msg'"},
+	} {
+		has, err := hasColumn(db, m.table, m.col)
+		if err != nil {
+			return nil, err
+		}
+		if !has {
+			if _, err := db.Exec(m.ddl); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return &Store{db: db}, nil
+}
+
+func hasColumn(db *sql.DB, table, col string) (bool, error) {
+	rows, err := db.Query("PRAGMA table_info(" + table + ")")
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			return false, err
+		}
+		if name == col {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -58,14 +105,15 @@ func (s *Store) Close() error { return s.db.Close() }
 type User struct {
 	ID       int64
 	Username string
+	Color    string
 }
 
 // UserByKey looks up the account bound to an authorized-key string.
 // A nil user with a nil error means "no account yet" — the signup path.
 func (s *Store) UserByKey(pubkey string) (*User, error) {
 	var u User
-	err := s.db.QueryRow(`SELECT id, username FROM users WHERE pubkey = ?`, pubkey).
-		Scan(&u.ID, &u.Username)
+	err := s.db.QueryRow(`SELECT id, username, color FROM users WHERE pubkey = ?`, pubkey).
+		Scan(&u.ID, &u.Username, &u.Color)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -168,7 +216,7 @@ func (s *Store) NickAvailable(nick string) bool {
 // Recent returns the last n messages in a channel, oldest first.
 func (s *Store) Recent(channel string, n int) ([]Message, error) {
 	rows, err := s.db.Query(`
-		SELECT u.username, m.body, m.at
+		SELECT u.username, u.color, m.kind, m.body, m.at
 		FROM (SELECT * FROM messages WHERE channel = ? ORDER BY id DESC LIMIT ?) m
 		JOIN users u ON u.id = m.user_id
 		ORDER BY m.id ASC`, channel, n)
@@ -180,7 +228,7 @@ func (s *Store) Recent(channel string, n int) ([]Message, error) {
 	var out []Message
 	for rows.Next() {
 		m := Message{Channel: channel}
-		if err := rows.Scan(&m.Username, &m.Body, &m.At); err != nil {
+		if err := rows.Scan(&m.Username, &m.Color, &m.Kind, &m.Body, &m.At); err != nil {
 			return nil, err
 		}
 		out = append(out, m)
@@ -188,13 +236,26 @@ func (s *Store) Recent(channel string, n int) ([]Message, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) Post(channel string, u *User, body string) (Message, error) {
+func (s *Store) Post(channel string, u *User, kind, body string) (Message, error) {
 	at := time.Now().UTC()
 	_, err := s.db.Exec(
-		`INSERT INTO messages (channel, user_id, body, at) VALUES (?, ?, ?, ?)`,
-		channel, u.ID, body, at)
+		`INSERT INTO messages (channel, user_id, kind, body, at) VALUES (?, ?, ?, ?, ?)`,
+		channel, u.ID, kind, body, at)
 	if err != nil {
 		return Message{}, err
 	}
-	return Message{Channel: channel, Username: u.Username, Body: body, At: at}, nil
+	return Message{
+		Channel: channel, Username: u.Username, Color: u.Color,
+		Kind: kind, Body: body, At: at,
+	}, nil
+}
+
+// SetColor stores a colour preference. An empty value clears it, returning the
+// user to the colour derived from their name.
+func (s *Store) SetColor(u *User, hex string) error {
+	if _, err := s.db.Exec(`UPDATE users SET color = ? WHERE id = ?`, hex, u.ID); err != nil {
+		return err
+	}
+	u.Color = hex
+	return nil
 }

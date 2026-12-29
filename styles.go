@@ -90,8 +90,16 @@ func (st styles) logo(subtitle string) string {
 	return mark + st.soft.Render("  ·  "+subtitle)
 }
 
-func (st styles) name(n string) lipgloss.Style {
-	return st.r.NewStyle().Bold(true).Foreground(nameColors[colorIndex(n, len(nameColors))])
+func (st styles) name(n string) lipgloss.Style { return st.nameOf(n, "") }
+
+// nameOf uses a stored colour preference when there is one, and otherwise
+// derives a stable colour from the name so people stay recognisable.
+func (st styles) nameOf(n, pref string) lipgloss.Style {
+	c := lipgloss.Color(pref)
+	if pref == "" {
+		c = nameColors[colorIndex(n, len(nameColors))]
+	}
+	return st.r.NewStyle().Bold(true).Foreground(c)
 }
 
 func (st styles) dot(tone string) string { return st.fg(tone).Render("●") }

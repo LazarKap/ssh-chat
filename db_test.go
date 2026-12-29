@@ -84,11 +84,11 @@ func TestRecentIsPerChannelAndOrdered(t *testing.T) {
 		t.Fatalf("CreateUser: %v", err)
 	}
 	for _, body := range []string{"one", "two", "three"} {
-		if _, err := s.Post("general", u, body); err != nil {
+		if _, err := s.Post("general", u, KindMsg, body); err != nil {
 			t.Fatalf("Post: %v", err)
 		}
 	}
-	if _, err := s.Post("dev", u, "elsewhere"); err != nil {
+	if _, err := s.Post("dev", u, KindMsg, "elsewhere"); err != nil {
 		t.Fatalf("Post: %v", err)
 	}
 
@@ -151,7 +151,7 @@ func TestRenameKeepsHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateUser: %v", err)
 	}
-	if _, err := s.Post("general", u, "said before"); err != nil {
+	if _, err := s.Post("general", u, KindMsg, "said before"); err != nil {
 		t.Fatalf("Post: %v", err)
 	}
 	if err := s.Rename(u, "newname"); err != nil {
@@ -225,5 +225,52 @@ func TestSuggestNick(t *testing.T) {
 		if got := suggestNick(in); got != want {
 			t.Errorf("suggestNick(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestParseColor(t *testing.T) {
+	for in, want := range map[string]string{
+		"pink": "#ec4899", "#FF8800": "#ff8800", "ff8800": "#ff8800", "GREEN": "#10b981",
+	} {
+		got, ok := parseColor(in)
+		if !ok || got != want {
+			t.Errorf("parseColor(%q) = %q,%v want %q", in, got, ok, want)
+		}
+	}
+	for _, bad := range []string{"", "nope", "#fff", "#gggggg", "12345"} {
+		if _, ok := parseColor(bad); ok {
+			t.Errorf("parseColor(%q): want rejected", bad)
+		}
+	}
+}
+
+func TestSetColorPersists(t *testing.T) {
+	s := testStore(t)
+	u, _ := s.CreateUser("k", "lazar")
+	if err := s.SetColor(u, "#ff8800"); err != nil {
+		t.Fatalf("SetColor: %v", err)
+	}
+	if _, err := s.Post("general", u, KindMsg, "hi"); err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	got, _ := s.Recent("general", 5)
+	if len(got) != 1 || got[0].Color != "#ff8800" {
+		t.Fatalf("colour did not reach the message: %+v", got)
+	}
+	back, _ := s.UserByKey("k")
+	if back.Color != "#ff8800" {
+		t.Errorf("colour did not persist: %q", back.Color)
+	}
+}
+
+func TestEmoteKindStored(t *testing.T) {
+	s := testStore(t)
+	u, _ := s.CreateUser("k", "lazar")
+	if _, err := s.Post("general", u, KindEmote, "waves"); err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	got, _ := s.Recent("general", 5)
+	if len(got) != 1 || got[0].Kind != KindEmote {
+		t.Fatalf("kind not stored: %+v", got)
 	}
 }

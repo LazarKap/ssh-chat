@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"sync"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/ssh"
@@ -16,6 +17,16 @@ import (
 	"github.com/charmbracelet/wish/logging"
 	"github.com/muesli/termenv"
 )
+
+// typingMsg says someone is composing in a channel. It carries a timestamp so
+// receivers can expire it without needing a matching "stopped typing" event.
+type typingMsg struct {
+	User    string
+	Channel string
+}
+
+// recolorMsg tells every session to re-read, because a colour changed.
+type recolorMsg struct{}
 
 // client is one connected session. The name is empty until signup finishes,
 // which is why the hub holds a pointer the TUI can update in place.
@@ -53,6 +64,18 @@ func (h *Hub) setName(c *client, name string) {
 	c.name = name
 	h.mu.Unlock()
 	h.broadcast(presenceMsg(h.online()))
+}
+
+// except broadcasts to everyone but one client, used for "x is typing" so you
+// never see yourself typing.
+func (h *Hub) except(skip *client, msg tea.Msg) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for c := range h.clients {
+		if c != skip && c.prog != nil {
+			go c.prog.Send(msg)
+		}
+	}
 }
 
 func (h *Hub) online() []string {
@@ -158,7 +181,13 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 		// Drop the client once the SSH session ends, so presence stays honest.
 		go func() {
 			<-s.Context().Done()
+			name := c.name
 			hub.remove(c)
+			if name != "" {
+				hub.broadcast(Message{
+					Kind: KindSystem, Body: name + " left", At: time.Now().UTC(),
+				})
+			}
 		}()
 
 		return p

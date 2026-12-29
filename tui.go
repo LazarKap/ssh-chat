@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbles/viewport"
@@ -44,6 +46,10 @@ type model struct {
 
 	notice string // transient feedback from a slash command
 
+	typing       map[string]map[string]time.Time // channel -> who -> last seen
+	unread       map[string]int                  // channel -> messages missed
+	lastTypingAt time.Time                       // throttles our own typing pings
+
 	width, height int
 	ready         bool
 }
@@ -71,7 +77,9 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 		pubkey: id.pubkey, keyType: id.keyType, fingerprint: id.fingerprint,
 		user: user,
 		nick: nick, compose: compose,
-		msgs: map[string][]Message{},
+		msgs:   map[string][]Message{},
+		typing: map[string]map[string]time.Time{},
+		unread: map[string]int{},
 	}
 
 	// A key we already know never sees the wizard again.
@@ -84,7 +92,14 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 	return m
 }
 
-func (m model) Init() tea.Cmd { return textinput.Blink }
+func (m model) Init() tea.Cmd { return tea.Batch(textinput.Blink, tick()) }
+
+// tickMsg drives expiry of the "x is typing" line.
+type tickMsg time.Time
+
+func tick() tea.Cmd {
+	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
+}
 
 // bodyH is the height shared by the sidebar and the transcript.
 func (m model) bodyH() int {
@@ -117,6 +132,7 @@ func (m *model) loadChannel() {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var joined bool
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -128,6 +144,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.ready = true
 			if m.stage == stageChat {
 				m.loadChannel()
+				joined = true
 			}
 		}
 		if w := chatW - 4; w > 0 {
@@ -135,16 +152,49 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.renderMessages()
 		m.viewport.GotoBottom()
+		if joined {
+			return m, m.announce(m.user.Username + " joined")
+		}
 		return m, nil
 
 	case presenceMsg:
 		m.online = msg
 		return m, nil
 
+	case tickMsg:
+		return m, tick() // the view re-reads expiry times on every render
+
+	case typingMsg:
+		if m.typing[msg.Channel] == nil {
+			m.typing[msg.Channel] = map[string]time.Time{}
+		}
+		m.typing[msg.Channel][msg.User] = time.Now()
+		return m, nil
+
+	case recolorMsg:
+		// Somebody changed their colour; re-read so it shows everywhere.
+		if m.stage == stageChat {
+			m.msgs = map[string][]Message{}
+			m.loadChannel()
+			m.renderMessages()
+		}
+		return m, nil
+
 	case Message:
+		// System notices carry no channel; they belong wherever you are.
+		if msg.Kind == KindSystem && msg.Channel == "" {
+			msg.Channel = channels[m.channel]
+		}
+		// Someone who just sent a message is no longer typing.
+		if t := m.typing[msg.Channel]; t != nil {
+			delete(t, msg.Username)
+		}
 		// Arrives even mid-onboarding, so the room is already populated by the
 		// time the wizard hands over.
 		m.msgs[msg.Channel] = append(m.msgs[msg.Channel], msg)
+		if msg.Channel != channels[m.channel] && msg.Kind != KindSystem {
+			m.unread[msg.Channel]++
+		}
 		if m.stage == stageChat && msg.Channel == channels[m.channel] {
 			atBottom := m.viewport.AtBottom()
 			m.renderMessages()
@@ -189,6 +239,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.compose, cmd = m.compose.Update(msg)
 	cmds = append(cmds, cmd)
+	if _, isKey := msg.(tea.KeyMsg); isKey {
+		cmds = append(cmds, m.maybeTyping())
+	}
 	m.viewport, cmd = m.viewport.Update(msg)
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
@@ -196,6 +249,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m model) switchChannel(i int) model {
 	m.channel = (i + len(channels)) % len(channels)
+	delete(m.unread, channels[m.channel])
 	m.loadChannel()
 	m.renderMessages()
 	m.viewport.GotoBottom()
@@ -215,7 +269,13 @@ func (m *model) send() tea.Cmd {
 		return m.command(body)
 	}
 
-	posted, err := m.store.Post(channels[m.channel], m.user, body)
+	return m.post(KindMsg, body)
+}
+
+// post writes a message and fans it out, this session included, so the local
+// echo and everyone else's view agree.
+func (m *model) post(kind, body string) tea.Cmd {
+	posted, err := m.store.Post(channels[m.channel], m.user, kind, body)
 	if err != nil {
 		return nil
 	}
@@ -226,42 +286,51 @@ func (m *model) send() tea.Cmd {
 	}
 }
 
-// command runs a slash command. Feedback goes to the notice line rather than
-// into the channel, so nobody else sees a failed rename.
-func (m *model) command(line string) tea.Cmd {
-	name, arg, _ := strings.Cut(strings.TrimPrefix(line, "/"), " ")
-	arg = strings.TrimSpace(arg)
-
-	switch name {
-	case "nick":
-		if arg == "" {
-			m.notice = "usage: /nick <new-name>"
-			return nil
-		}
-		was := m.user.Username
-		if err := m.store.Rename(m.user, arg); err != nil {
-			m.notice = "✗ " + err.Error()
-			return nil
-		}
-		m.hub.setName(m.cl, m.user.Username)
-		// Cached messages carry the old name, so drop them and read back.
-		m.msgs = map[string][]Message{}
-		m.loadChannel()
-		m.renderMessages()
-		m.viewport.GotoBottom()
-		m.notice = was + " is now " + m.user.Username
+// announce sends an ephemeral system line to everyone. It is never stored, so
+// it disappears when people reconnect — which is right for join/leave noise.
+func (m *model) announce(text string) tea.Cmd {
+	hub := m.hub
+	msg := Message{Kind: KindSystem, Body: text, At: time.Now().UTC()}
+	return func() tea.Msg {
+		hub.broadcast(msg)
 		return nil
-
-	case "help":
-		m.notice = "/nick <name> rename · /help this · ctrl+c quit"
-		return nil
-
-	case "quit":
-		return tea.Quit
 	}
+}
 
-	m.notice = "unknown command: /" + name + "  (try /help)"
-	return nil
+// maybeTyping tells the room we are composing, at most once every 1.5s so a
+// fast typist does not flood everyone.
+func (m *model) maybeTyping() tea.Cmd {
+	if m.compose.Value() == "" || time.Since(m.lastTypingAt) < 1500*time.Millisecond {
+		return nil
+	}
+	m.lastTypingAt = time.Now()
+	hub, cl := m.hub, m.cl
+	msg := typingMsg{User: m.user.Username, Channel: channels[m.channel]}
+	return func() tea.Msg {
+		hub.except(cl, msg)
+		return nil
+	}
+}
+
+// typingLine names who is composing right now, expiring silently after 4s.
+func (m model) typingLine() string {
+	var who []string
+	for u, at := range m.typing[channels[m.channel]] {
+		if u != m.user.Username && time.Since(at) < 4*time.Second {
+			who = append(who, u)
+		}
+	}
+	sort.Strings(who)
+	switch len(who) {
+	case 0:
+		return ""
+	case 1:
+		return who[0] + " is typing…"
+	case 2:
+		return who[0] + " and " + who[1] + " are typing…"
+	default:
+		return "several people are typing…"
+	}
 }
 
 func (m *model) renderMessages() {
@@ -279,13 +348,67 @@ func (m *model) renderMessages() {
 	}
 	wrap := lipgloss.NewStyle().Width(wrapW)
 
-	lines := make([]string, 0, len(msgs))
+	var (
+		lines   []string
+		prev    Message
+		prevDay string
+		mention = "@" + strings.ToLower(m.user.Username)
+		indent  = strings.Repeat(" ", 6)
+	)
 	for _, msg := range msgs {
-		head := m.st.dim.Render(msg.At.Local().Format("15:04")) + " " +
-			m.st.name(msg.Username).Render(msg.Username)
-		lines = append(lines, wrap.Render(head+" "+msg.Body))
+		// A dated divider whenever the conversation crosses midnight.
+		if day := msg.At.Local().Format("Mon 2 Jan"); day != prevDay {
+			lines = append(lines, m.st.divider.Render(dayRule(day, wrapW)))
+			prevDay = day
+			prev = Message{}
+		}
+
+		stamp := m.st.dim.Render(msg.At.Local().Format("15:04"))
+
+		switch msg.Kind {
+		case KindSystem:
+			lines = append(lines, wrap.Render(stamp+" "+m.st.fg("ok").Render("→ "+msg.Body)))
+			prev = Message{}
+			continue
+		case KindEmote:
+			lines = append(lines, wrap.Render(stamp+" "+
+				m.st.fg("warn").Render("✦ "+msg.Username+" "+msg.Body)))
+			prev = Message{}
+			continue
+		}
+
+		body := msg.Body
+		flagged := strings.Contains(strings.ToLower(body), mention) &&
+			msg.Username != m.user.Username
+
+		// Consecutive lines from the same person within five minutes drop the
+		// repeated name, so a back-and-forth reads as a conversation.
+		grouped := prev.Username == msg.Username && prev.Kind == KindMsg &&
+			msg.At.Sub(prev.At) < 5*time.Minute
+
+		var line string
+		if grouped {
+			line = indent + body
+		} else {
+			line = stamp + " " + m.st.nameOf(msg.Username, msg.Color).Render(msg.Username) + "  " + body
+		}
+		if flagged {
+			line = m.st.fg("you").Render("▌") + line
+		}
+		lines = append(lines, wrap.Render(line))
+		prev = msg
 	}
 	m.viewport.SetContent(strings.Join(lines, "\n"))
+}
+
+// dayRule centres a date inside a horizontal rule.
+func dayRule(day string, width int) string {
+	label := " " + day + " "
+	if width < len(label)+4 {
+		return label
+	}
+	side := (width - len(label)) / 2
+	return strings.Repeat("─", side) + label + strings.Repeat("─", width-side-len(label))
 }
 
 func (m model) View() string {
@@ -302,7 +425,10 @@ func (m model) View() string {
 		m.viewport.View(),
 	)
 
-	footer := m.st.dim.Render("tab switch · ↑↓ scroll · /nick rename · /help · ctrl+c quit")
+	footer := m.st.dim.Render("tab switch · ↑↓ scroll · /help for commands · ctrl+c quit")
+	if t := m.typingLine(); t != "" {
+		footer = m.st.fg("key").Render("✎ " + t)
+	}
 	if m.notice != "" {
 		footer = m.st.fg("warn").Render(m.notice)
 	}
@@ -311,8 +437,11 @@ func (m model) View() string {
 
 func (m model) header() string {
 	left := m.st.pill("ssh", "ssh")
-	right := m.st.dim.Render(
-		fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online)))
+	status := fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online))
+	right := m.st.dim.Render(status)
+	if m.ready && !m.viewport.AtBottom() {
+		right = m.st.fg("warn").Render("↓ more below") + m.st.dim.Render("  "+status)
+	}
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 1
 	if gap < 1 {
 		gap = 1
@@ -328,7 +457,11 @@ func (m model) sidebar() string {
 		if i == m.channel {
 			style = m.st.active
 		}
-		b.WriteString(style.Width(sidebarW).Render("#"+ch) + "\n")
+		label := "#" + ch
+		if n := m.unread[ch]; n > 0 && i != m.channel {
+			label = fmt.Sprintf("%-*s %s", sidebarW-5, label, m.st.fg("you").Render("●"))
+		}
+		b.WriteString(style.Width(sidebarW).Render(label) + "\n")
 	}
 	b.WriteString("\n" + m.st.heading.Render(" ONLINE") + "\n")
 	for _, name := range m.online {
