@@ -31,6 +31,7 @@ type model struct {
 	st    styles
 
 	out         io.Writer
+	inTmux      bool
 	pubkey      string
 	keyType     string
 	fingerprint string
@@ -77,6 +78,7 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 	m := model{
 		store: store, hub: hub, cl: cl, st: st,
 		out:    id.out,
+		inTmux: id.inTmux,
 		pubkey: id.pubkey, keyType: id.keyType, fingerprint: id.fingerprint,
 		user: user,
 		nick: nick, compose: compose,
@@ -208,7 +210,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				if mentioned {
 					where += " · mentioned you"
 				}
-				cmds = append(cmds, alert(m.out,
+				cmds = append(cmds, alert(m.out, m.inTmux,
 					fmt.Sprintf("%s in %s: %s", msg.Username, where, msg.Body)))
 			}
 			cmds = append(cmds, m.title())

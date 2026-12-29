@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -181,6 +182,13 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 			id.out = pty.Slave
 		} else {
 			id.out = s
+		}
+		// Only visible if the client forwards it (SendEnv TMUX). Without it we
+		// send the plain sequence, which is correct for everyone not in tmux.
+		for _, kv := range s.Environ() {
+			if strings.HasPrefix(kv, "TMUX=") && len(kv) > len("TMUX=") {
+				id.inTmux = true
+			}
 		}
 
 		user, err := store.UserByKey(id.pubkey)

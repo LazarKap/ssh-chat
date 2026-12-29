@@ -63,6 +63,7 @@ func sessionRenderer(s ssh.Session) *lipgloss.Renderer {
 // registering.
 type identity struct {
 	out         io.Writer // where to send bells and notifications
+	inTmux      bool      // client is running tmux, so sequences need wrapping
 	pubkey      string
 	keyType     string
 	fingerprint string

@@ -17,7 +17,7 @@ import (
 //
 // All three are safe to interleave with Bubble Tea's output because none of
 // them moves the cursor or paints anything.
-func alert(out io.Writer, text string) tea.Cmd {
+func alert(out io.Writer, inTmux bool, text string) tea.Cmd {
 	if out == nil {
 		return nil
 	}
@@ -34,9 +34,21 @@ func alert(out io.Writer, text string) tea.Cmd {
 		if len(clean) > 120 {
 			clean = clean[:120] + "…"
 		}
-		fmt.Fprintf(out, "\x1b]9;%s\a", clean)
+		osc := fmt.Sprintf("\x1b]9;%s\a", clean)
+		if inTmux {
+			osc = tmuxWrap(osc)
+		}
+		fmt.Fprint(out, osc)
 		return nil
 	}
+}
+
+// tmuxWrap hands a sequence to the outer terminal. tmux does not forward OSC
+// it does not recognise, so anything meant for the real terminal has to be
+// wrapped like this — with every ESC doubled — and tmux needs
+// `set -g allow-passthrough on` for it to let the sequence out at all.
+func tmuxWrap(seq string) string {
+	return "\x1bPtmux;" + strings.ReplaceAll(seq, "\x1b", "\x1b\x1b") + "\x1b\\"
 }
 
 // title shows unread counts where the eye already looks: the tab.
