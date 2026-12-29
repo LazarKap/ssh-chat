@@ -1,4 +1,4 @@
-module github.com/LazarKap/shh-chat
+module github.com/LazarKap/ssh-chat
 
 go 1.24.0
 

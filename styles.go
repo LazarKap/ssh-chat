@@ -6,7 +6,7 @@ import "github.com/charmbracelet/lipgloss"
 // rather than raw colours, so a screen asks for "chan" or "key" and stays
 // consistent with every other screen.
 var tones = map[string]lipgloss.Color{
-	"shh":  "#ec4899",
+	"ssh":  "#ec4899",
 	"chan": "#3b82f6",
 	"key":  "#8b5cf6",
 	"ok":   "#10b981",
@@ -48,7 +48,7 @@ func newStyles(r *lipgloss.Renderer) styles {
 		divider: r.NewStyle().Foreground(lipgloss.Color("#374151")),
 		box: r.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(tones["shh"]).
+			BorderForeground(tones["ssh"]).
 			Padding(1, 3),
 		heading: r.NewStyle().Bold(true).Foreground(lipgloss.Color("#6b7280")),
 		item:    r.NewStyle().Foreground(lipgloss.Color("#d1d5db")).PaddingLeft(1),
@@ -83,7 +83,7 @@ func (st styles) pill(tone, s string) string {
 
 // logo is the wordmark, optionally followed by a soft subtitle.
 func (st styles) logo(subtitle string) string {
-	mark := st.h("shh", "shh")
+	mark := st.h("ssh", "ssh")
 	if subtitle == "" {
 		return mark
 	}

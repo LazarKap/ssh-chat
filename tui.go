@@ -169,23 +169,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.switchChannel(m.channel - 1), nil
 		case "enter":
 			return m, m.send()
+		case "up", "down", "pgup", "pgdown", "home", "end":
+			// Scrolling is keyboard-only now, so these go to the transcript
+			// rather than the composer.
+			var cmd tea.Cmd
+			m.viewport, cmd = m.viewport.Update(msg)
+			return m, cmd
 		}
 
-	case tea.MouseMsg:
-		if m.stage != stageChat {
-			return m, nil
-		}
-		// A click on the sidebar's channel rows jumps straight to that channel.
-		if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft &&
-			msg.X < sidebarW {
-			if row := msg.Y - headerH - 1; row >= 0 && row < len(channels) {
-				return m.switchChannel(row), nil
-			}
-		}
-		// Anything else (notably the wheel) scrolls the transcript.
-		var cmd tea.Cmd
-		m.viewport, cmd = m.viewport.Update(msg)
-		return m, cmd
 	}
 
 	if m.stage != stageChat {
@@ -311,7 +302,7 @@ func (m model) View() string {
 		m.viewport.View(),
 	)
 
-	footer := m.st.dim.Render("tab switch · /nick rename · /help · ctrl+c quit")
+	footer := m.st.dim.Render("tab switch · ↑↓ scroll · /nick rename · /help · ctrl+c quit")
 	if m.notice != "" {
 		footer = m.st.fg("warn").Render(m.notice)
 	}
@@ -319,7 +310,7 @@ func (m model) View() string {
 }
 
 func (m model) header() string {
-	left := m.st.pill("shh", "shh")
+	left := m.st.pill("ssh", "ssh")
 	right := m.st.dim.Render(
 		fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online)))
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 1

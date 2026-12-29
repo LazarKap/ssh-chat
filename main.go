@@ -91,16 +91,16 @@ func env(key, fallback string) string {
 
 func main() {
 	var (
-		host    = env("SHH_HOST", "0.0.0.0")
-		port    = env("SHH_PORT", "2222")
-		dataDir = env("SHH_DATA", "data")
+		host    = env("SSHCHAT_HOST", "0.0.0.0")
+		port    = env("SSHCHAT_PORT", "2222")
+		dataDir = env("SSHCHAT_DATA", "data")
 	)
 
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		log.Fatalln("cannot create data dir:", err)
 	}
 
-	store, err := openStore(filepath.Join(dataDir, "shh.db"))
+	store, err := openStore(filepath.Join(dataDir, "ssh-chat.db"))
 	if err != nil {
 		log.Fatalln("cannot open database:", err)
 	}
@@ -124,7 +124,7 @@ func main() {
 		log.Fatalln("cannot create server:", err)
 	}
 
-	log.Printf("shh-chat listening on %s:%s", host, port)
+	log.Printf("ssh-chat listening on %s:%s", host, port)
 	if err := srv.ListenAndServe(); err != nil && err != ssh.ErrServerClosed {
 		log.Fatalln(err)
 	}
@@ -147,7 +147,10 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 
 		st := newStyles(sessionRenderer(s))
 
-		opts := append(bm.MakeOptions(s), tea.WithAltScreen(), tea.WithMouseCellMotion())
+		// No mouse capture. Click targeting in a remote terminal is imprecise,
+		// and capturing the mouse also steals the terminal's own text selection,
+		// which people need in a chat app to copy what someone said.
+		opts := append(bm.MakeOptions(s), tea.WithAltScreen())
 		p := tea.NewProgram(newModel(store, hub, c, st, id, user), opts...)
 		c.prog = p
 		hub.add(c)

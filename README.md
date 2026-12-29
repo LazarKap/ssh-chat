@@ -1,124 +1,155 @@
-# shh
+<div align="center">
 
-A Discord-shaped chat server you reach over SSH. No install, no signup form, no
-password — the SSH key you connect with *is* your account.
+# ssh
+
+**A Discord-shaped chat server you reach over SSH.**<br>
+No install, no signup form, no password — the key you connect with *is* your account.
 
 ```
-ssh -p 2222 anyname@your-server
+ssh you@chat.lahzar.com
 ```
 
-The name before the `@` becomes your suggested nick, so `ssh lazar@...` offers
-`lazar` — prefilled, not forced, because people type a name just to try the
-command. Change it any time with `/nick`.
+[![Go](https://img.shields.io/badge/Go-1.23-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
+[![Bubble Tea](https://img.shields.io/badge/TUI-Bubble%20Tea-ec4899?style=flat-square)](https://github.com/charmbracelet/bubbletea)
+[![SQLite](https://img.shields.io/badge/storage-SQLite-3b82f6?style=flat-square&logo=sqlite&logoColor=white)](https://modernc.org/sqlite)
+[![Static binary](https://img.shields.io/badge/deploy-single%20static%20binary-10b981?style=flat-square)](#deploying)
+[![License](https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square)](#license)
 
-First connection with an unrecognised key opens a short onboarding: what this
-is, confirm your nick, then the controls. Every connection after that skips all
-of it and signs you straight in.
+<img src="docs/screenshot.svg" alt="ssh chat running in a terminal" width="100%">
 
-## What it does
+</div>
 
-- **Key-based accounts.** Your public key is the identity. Nothing to remember,
-  nothing to leak, no password reset flow.
-- **Onboarding and nick registration** on first connect, in the same stepped-box
-  style as [dayline](https://github.com/LazarKap/dayline)'s first-run setup. It
-  shows the fingerprint of the key you're registering, and a rejected nick tells
-  you what's actually wrong with it rather than restating the rules.
-- **Channels** with persistent history (`#general`, `#random`, `#dev`, `#help`).
-- **Live presence** — the sidebar shows who is connected right now.
-- **Keyboard first** — `tab` / `shift+tab` cycle channels, `enter` sends.
-  Clicking a channel and scrolling with the wheel work too.
-- **Slash commands** — `/nick <name>` to rename (past messages follow you, since
-  they reference your account rather than your name), `/help` for the list.
-- **Colour** — per-user colours so people stay recognisable at a glance.
-- **One static binary.** Pure-Go SQLite, so no libc, no database server, and
-  nothing to install on the host but the file itself.
+---
+
+## Why
+
+Every chat app wants you to install something and fill in a form. This one doesn't.
+You already have an SSH client and an SSH key, so that's the entire onboarding:
+one command, pick a nick, you're in. Every connection after that signs you in
+automatically.
+
+It also runs where the alternatives can't — port 22 is open on locked-down
+networks, it works over a terrible connection, and the whole thing is a 9 MB
+binary instead of a 500 MB Electron app.
+
+## What you get
+
+| | |
+|---|---|
+| 🔑 **Key-based accounts** | Your public key is the identity. Nothing to remember, nothing to leak, no password reset flow. |
+| 💬 **Channels** | `#general` `#random` `#dev` `#help`, each with history that persists between visits. |
+| 🟢 **Live presence** | See who's connected right now, updating as people come and go. |
+| 🎨 **Colour** | Per-user colours so people stay recognisable at a glance. |
+| ⌨️ **Keyboard-first** | `tab` cycles channels, `↑↓` scrolls, `enter` sends. No mouse capture, so your terminal's own text selection still works. |
+| ✏️ **`/nick`** | Rename yourself any time. Messages reference your account, not your name, so your history follows you. |
+| 📦 **One static binary** | Pure-Go SQLite. No libc, no database server, nothing to install on the host. |
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["💻 ssh you@host"] -->|public key| B{known key?}
+    B -->|no| C["📝 onboarding<br/>pick a nick"]
+    B -->|yes| D["💬 chat"]
+    C --> D
+    D <-->|broadcast| E[("🗄️ SQLite<br/>users · messages")]
+    D <-->|presence| F["👥 other sessions"]
+```
+
+Your authorized-key string is the primary identity. An unrecognised key lands on
+a short onboarding; a known one goes straight to the transcript.
 
 ## Running it locally
 
 ```sh
-go build -o shh-chat .
-./shh-chat
-# then, in another terminal:
-ssh -p 2222 me@localhost
+go build -o ssh-chat . && ./ssh-chat
 ```
 
-Configuration is three environment variables:
+```sh
+# another terminal — the name before the @ becomes your suggested nick
+ssh -p 2222 lazar@localhost
+```
 
-| Variable   | Default   | Meaning                                  |
-|------------|-----------|------------------------------------------|
-| `SHH_HOST` | `0.0.0.0` | Address to bind                          |
-| `SHH_PORT` | `2222`    | Port to listen on                        |
-| `SHH_DATA` | `data`    | Directory for the database and host key  |
+| Variable | Default | Meaning |
+|---|---|---|
+| `SSHCHAT_HOST` | `0.0.0.0` | address to bind |
+| `SSHCHAT_PORT` | `2222` | port to listen on |
+| `SSHCHAT_DATA` | `data` | directory for the database and host key |
 
-The first run generates an SSH host key in `SHH_DATA`. Keep that directory —
-replacing the host key makes every returning client print a scary mismatch
-warning.
+> [!IMPORTANT]
+> The first run generates an SSH host key in `SSHCHAT_DATA`. Keep that directory —
+> replacing the host key makes every returning client print a mismatch warning.
+
+To see the onboarding again, `rm -rf data/` or connect with a different key.
 
 ## Deploying
 
-It ships as one static binary under systemd — no Docker, no runtime deps.
+One cross-compiled static binary under systemd. No Docker, no runtime deps.
 
 ```sh
-./deploy.sh root@164.92.249.93        # cross-compiles and ships
+./deploy.sh root@your-server
 ```
 
-First time only, on the server: `/opt/shh-chat/setup.sh` creates the `shh`
-user, installs the unit and opens the port.
+First deploy creates the `sshchat` user, installs the unit and opens the port.
+The unit runs unprivileged with `CAP_NET_BIND_SERVICE`, which is all that
+binding port 22 requires.
 
 ### Taking port 22
 
-`ssh you@chat.shh` with no `-p` means literally port 22, which the host's own
-`sshd` owns. `deploy/take-port-22.sh` moves sshd aside, in two phases, because
-the dangerous step is removing port 22 before the new port is proven:
+`ssh you@host` with no `-p` means literally port 22 — which the host's own `sshd`
+owns. `deploy/take-port-22.sh` moves sshd aside in two phases, because the step
+that locks you out is removing port 22 before the replacement is proven:
 
 ```sh
-./take-port-22.sh prepare     # sshd on BOTH 22 and 2222, ufw opened
-# verify `ssh -p 2222 root@host` in a separate terminal, LEAVE IT OPEN
-./take-port-22.sh commit      # drop 22, freeing it
-./take-port-22.sh rollback    # undo
+./take-port-22.sh prepare   # sshd on BOTH 22 and 2222, ufw opened
+#   verify `ssh -p 2222 root@host` in another terminal — leave it open
+./take-port-22.sh commit    # drop 22, freeing it
+./take-port-22.sh rollback  # undo
 ```
 
-Two things make this bite if done by hand, and both are handled:
-
-- Ubuntu's `ufw allow OpenSSH` opens **port 22 only** and does not follow sshd
-  to a new port, so moving sshd without opening 2222 first locks you out.
-- On Debian/Ubuntu, `ssh.socket` overrides `Port` in `sshd_config`, so a plain
-  reload silently keeps listening on 22 alone.
-
-DigitalOcean's **Web Console** (Droplet → Access) reaches the machine without
-sshd at all. That is the recovery path — know where it is before you start.
-
-Afterwards, anything deploying to that droplet needs the new port, including
-this project (`SSH_PORT=2222 ./deploy.sh`).
+> [!WARNING]
+> Two things bite here, both handled by the script:
+> - Ubuntu's `ufw allow OpenSSH` opens **port 22 only** and does *not* follow sshd to a new port.
+> - `ssh.socket` overrides `Port` in `sshd_config`, so a plain reload keeps listening on 22 alone.
+>
+> Your cloud provider's web console reaches the machine without sshd at all.
+> Know where it is before you start.
 
 ## Layout
 
-| File         | What's in it                                           |
-|--------------|--------------------------------------------------------|
-| `main.go`    | SSH server wiring and the broadcast hub                 |
-| `onboard.go` | First-run wizard: welcome, nick registration, ready     |
-| `tui.go`     | The chat itself: channels, transcript, composer         |
-| `styles.go`  | Shared palette — named tones, not raw colours           |
-| `render.go`  | Per-session renderer and key identity                   |
-| `db.go`      | SQLite schema, queries, nick validation                 |
+| File | What's in it |
+|---|---|
+| `main.go` | SSH server wiring and the broadcast hub |
+| `onboard.go` | First-run wizard: welcome, nick, ready |
+| `tui.go` | The chat: channels, transcript, composer |
+| `styles.go` | Shared palette — named tones, not raw colours |
+| `render.go` | Per-session renderer and key identity |
+| `db.go` | SQLite schema, queries, nick validation |
 
 Adding a channel is one line — the `channels` slice at the top of `db.go`.
 
-## Notes
+## Two rendering traps
 
-Two things about rendering over SSH that are easy to get wrong, both handled in
-`render.go`:
+Both are handled in `render.go`, and both are easy to get wrong:
 
-- Lip Gloss's package-level renderer inspects the *server* process's stdout. Under
-  Docker or systemd that isn't a terminal, so every style silently loses its
-  colour. The renderer has to be built from the session instead.
+- Lip Gloss's package-level renderer inspects the **server** process's stdout.
+  Under systemd that isn't a terminal, so every style silently loses its colour.
+  The renderer has to be built from the session instead.
 - wish's `MakeRenderer` enables termenv's colour cache, which eagerly sends an
-  OSC 11 background-colour query and reads the answer off the session — which
-  eats whatever the user typed first. Nothing here uses `AdaptiveColor`, so that
+  OSC 11 background-colour query and reads the reply off the session — eating
+  whatever the user typed first. Nothing here uses `AdaptiveColor`, so that
   query is skipped and the background set explicitly.
 
-Built on [wish](https://github.com/charmbracelet/wish),
-[Bubble Tea](https://github.com/charmbracelet/bubbletea) and
-[Lip Gloss](https://github.com/charmbracelet/lipgloss). Pinned to the v1
-(`github.com/charmbracelet/...`) line; the newer `charm.land/...` v2 modules
-require Go 1.26 and a Bubble Tea v2 rewrite.
+## Built with
+
+[wish](https://github.com/charmbracelet/wish) ·
+[Bubble Tea](https://github.com/charmbracelet/bubbletea) ·
+[Lip Gloss](https://github.com/charmbracelet/lipgloss) ·
+[modernc SQLite](https://modernc.org/sqlite)
+
+Pinned to the v1 (`github.com/charmbracelet/...`) line; the newer `charm.land/...`
+v2 modules need Go 1.26 and a Bubble Tea v2 rewrite.
+
+## License
+
+MIT

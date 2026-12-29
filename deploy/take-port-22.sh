@@ -1,5 +1,5 @@
 #!/bin/bash
-# Moves this droplet's real sshd off port 22 so shh-chat can have it.
+# Moves this droplet's real sshd off port 22 so ssh-chat can have it.
 #
 # Run this ON the droplet. It is deliberately two-phase, because the dangerous
 # part is not moving sshd — it is removing port 22 before you have proven the
@@ -7,7 +7,7 @@
 #
 #   ./take-port-22.sh prepare    sshd listens on BOTH 22 and 2222
 #   <you verify 2222 works from another terminal, and keep it open>
-#   ./take-port-22.sh commit     drop 22, freeing it for shh-chat
+#   ./take-port-22.sh commit     drop 22, freeing it for ssh-chat
 #   ./take-port-22.sh rollback   put sshd back on 22 alone
 #
 # If anything goes wrong, DigitalOcean's web Console (Droplet -> Access ->
@@ -16,8 +16,8 @@
 set -euo pipefail
 
 SSHD_PORT="${SSHD_PORT:-2222}"
-CONF=/etc/ssh/sshd_config.d/10-shh-chat-port.conf
-BACKUP=/root/sshd_config.before-shh-chat
+CONF=/etc/ssh/sshd_config.d/10-ssh-chat-port.conf
+BACKUP=/root/sshd_config.before-ssh-chat
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -120,7 +120,7 @@ $(ss -tlnp | grep -E "[:.]22[[:space:]]")
 
 That is usually an orphaned sshd left over from ssh.socket. Confirm it is not
 the live listener (systemctl show ssh.service -p MainPID), then kill its pid.
-shh-chat cannot bind port 22 until it is gone.
+ssh-chat cannot bind port 22 until it is gone.
 MSG
 		exit 0
 	fi
@@ -132,8 +132,8 @@ commit done. Port 22 is free and sshd is on $SSHD_PORT.
 Update anything that deploys to this droplet to use the new port:
   - emberhollow/deploy/deploy.sh   rsync -e 'ssh -p $SSHD_PORT' and ssh -p $SSHD_PORT
 
-Then give shh-chat port 22:
-  sed -i s/^SHH_PORT=.*/SHH_PORT=22/ /opt/shh-chat/env && systemctl restart shh-chat
+Then give ssh-chat port 22:
+  sed -i s/^SSHCHAT_PORT=.*/SSHCHAT_PORT=22/ /opt/ssh-chat/env && systemctl restart ssh-chat
 MSG
 	;;
 

@@ -1,16 +1,16 @@
 [Unit]
-Description=shh — chat over SSH
+Description=ssh — chat over SSH
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=shh
-Group=shh
-WorkingDirectory=/opt/shh-chat
-Environment=SHH_DATA=/opt/shh-chat/data
-EnvironmentFile=-/opt/shh-chat/env
-ExecStart=/opt/shh-chat/shh-chat
+User=sshchat
+Group=sshchat
+WorkingDirectory=/opt/ssh-chat
+Environment=SSHCHAT_DATA=/opt/ssh-chat/data
+EnvironmentFile=-/opt/ssh-chat/env
+ExecStart=/opt/ssh-chat/ssh-chat
 Restart=on-failure
 RestartSec=2
 
@@ -22,7 +22,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ReadWritePaths=/opt/shh-chat/data
+ReadWritePaths=/opt/ssh-chat/data
 
 [Install]
 WantedBy=multi-user.target

@@ -87,7 +87,7 @@ func (m model) updateOnboard(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // cta is the primary action: a filled key cap, not dim grey, so it reads as
 // the thing to press.
 func (m model) cta(key, action, quit string) string {
-	return m.st.pill("shh", " "+key+" ") + "  " + m.st.bold.Render(action) +
+	return m.st.pill("ssh", " "+key+" ") + "  " + m.st.bold.Render(action) +
 		m.st.dim.Render("        "+quit)
 }
 
@@ -133,9 +133,9 @@ func (m model) onboardView() string {
 			m.st.soft.Render("rooms    ") + strings.Join(chans, " "), "",
 			m.st.dim.Render("tab") + "  switch channel     " +
 				m.st.dim.Render("/nick") + "  rename yourself",
-			m.st.dim.Render("↑↓") + "   scroll             " +
+			m.st.dim.Render("↑↓") + "   scroll history     " +
 				m.st.dim.Render("ctrl+c") + " quit", "",
-			m.cta("enter", "open shh", ""),
+			m.cta("enter", "open ssh", ""),
 		}
 	}
 
