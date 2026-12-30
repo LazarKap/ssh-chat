@@ -40,12 +40,7 @@
   button:active{transform:scale(.92)}
   button.ok{color:var(--pink)}
   button:focus-visible{outline:2px solid var(--pink);outline-offset:4px;border-radius:4px;color:var(--ink)}
-  footer{
-    padding:0 0 32px;font-size:12.5px;
-    display:flex;justify-content:center;align-items:center;gap:1.6em;flex-wrap:wrap;
-  }
-  .hint{color:var(--dim)}
-  code{font:inherit;color:var(--ink);opacity:.8}
+  footer{padding:0 0 32px;text-align:center;font-size:12.5px}
   a{color:var(--dim);text-decoration:none}
   a:hover{color:var(--pink)}
   @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
@@ -64,10 +59,7 @@
       </button>
     </h1>
   </main>
-  <footer>
-    <span class="hint">no key yet? <code>ssh-keygen -t ed25519</code></span>
-    <a href="https://github.com/LazarKap/ssh-chat">source</a>
-  </footer>
+  <footer><a href="https://github.com/LazarKap/ssh-chat">source</a></footer>
 <script>
   const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
   const DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';

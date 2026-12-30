@@ -131,6 +131,21 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+// helpShown marks a connection that has already seen noKeyHelp.
+type helpShownKey struct{}
+
+var helpShown = helpShownKey{}
+
+// noKeyHelp is shown to a connection that offered no public key.
+const noKeyHelp = `
+  Your SSH key is your account here, and this connection offered none.
+
+  Make one, then connect again:
+
+      ssh-keygen -t ed25519
+      ssh chat.lahzar.com
+`
+
 // startedAt backs the uptime shown in the sidebar.
 var startedAt = time.Now()
 
@@ -159,6 +174,20 @@ func main() {
 		// Every key is welcome. A key we have not seen becomes a new account,
 		// which is the whole point: no signup form.
 		wish.WithPublicKeyAuth(func(ssh.Context, ssh.PublicKey) bool { return true }),
+		// Only reached when public-key auth could not be used at all, which
+		// means the client had no key to offer. That is the one case worth
+		// explaining, and a banner could not do it — a banner prints for
+		// everyone, including the people who got in fine.
+		wish.WithKeyboardInteractiveAuth(
+			func(ctx ssh.Context, challenge gossh.KeyboardInteractiveChallenge) bool {
+				// Clients retry this method a few times before giving up, so
+				// say it once rather than three times in a row.
+				if ctx.Value(helpShown) == nil {
+					ctx.SetValue(helpShown, true)
+					_, _ = challenge("", noKeyHelp, nil, nil)
+				}
+				return false
+			}),
 		wish.WithMiddleware(
 			// The cap, not the choice: the per-session renderer still degrades to
 			// whatever the client's TERM actually supports. Allowing truecolor
