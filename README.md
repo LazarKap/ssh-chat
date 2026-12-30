@@ -6,7 +6,7 @@
 No install, no signup form, no password — the key you connect with *is* your account.
 
 ```
-ssh you@chat.lahzar.com
+ssh chat.lahzar.com
 ```
 
 [![Go](https://img.shields.io/badge/Go-1.23-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
@@ -118,7 +118,7 @@ go build -o ssh-chat . && ./ssh-chat
 
 ```sh
 # another terminal — the name before the @ becomes your suggested nick
-ssh -p 2222 lazar@localhost
+ssh -p 2222 localhost
 ```
 
 | Variable | Default | Meaning |
@@ -147,7 +147,7 @@ binding port 22 requires.
 
 ### Taking port 22
 
-`ssh you@host` with no `-p` means literally port 22 — which the host's own `sshd`
+`ssh host` with no `-p` means literally port 22 — which the host's own `sshd`
 owns. `deploy/take-port-22.sh` moves sshd aside in two phases, because the step
 that locks you out is removing port 22 before the replacement is proven:
 

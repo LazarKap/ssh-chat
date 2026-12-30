@@ -129,7 +129,7 @@ func (m *model) command(line string) tea.Cmd {
 		return nil
 
 	case "invite":
-		m.notice = "tell them: ssh " + m.user.Username + "@chat.lahzar.com"
+		m.notice = "tell them: ssh chat.lahzar.com"
 		return nil
 
 	case "who":
