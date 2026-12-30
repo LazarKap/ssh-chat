@@ -16,6 +16,8 @@ import (
 	"github.com/charmbracelet/wish/activeterm"
 	bm "github.com/charmbracelet/wish/bubbletea"
 	"github.com/charmbracelet/wish/logging"
+	gossh "golang.org/x/crypto/ssh"
+
 	"github.com/muesli/termenv"
 )
 
@@ -211,6 +213,29 @@ func programHandler(store *Store, hub *Hub) bm.ProgramHandler {
 		p := tea.NewProgram(newModel(store, hub, c, st, id, user), opts...)
 		c.prog = p
 		hub.add(c)
+
+		// Keep the connection warm. The TUI only writes when the screen
+		// changes, so a quiet room looks like a dead connection to every NAT
+		// and stateful firewall between here and the client — they drop the
+		// mapping after a few minutes and the next keystroke returns a broken
+		// pipe. A periodic request is traffic, which is all they need to see.
+		if conn, ok := s.Context().Value(ssh.ContextKeyConn).(gossh.Conn); ok {
+			go func() {
+				t := time.NewTicker(45 * time.Second)
+				defer t.Stop()
+				for {
+					select {
+					case <-s.Context().Done():
+						return
+					case <-t.C:
+						// A reply is never expected; the point is the packet.
+						if _, _, err := conn.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+							return
+						}
+					}
+				}
+			}()
+		}
 
 		// Drop the client once the SSH session ends, so presence stays honest.
 		go func() {

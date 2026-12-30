@@ -9,54 +9,55 @@
 <meta property="og:description" content="Group chat in your terminal. Your SSH key is your account.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
 <style>
-  :root{--bg:#fbfbfc;--ink:#15181f;--dim:#8a909c;--pink:#d6336c;--line:#e6e8ee}
+  :root{--bg:#fbfbfc;--ink:#15181f;--dim:#8a909c;--pink:#d6336c}
   @media (prefers-color-scheme:dark){
-    :root{--bg:#0b0e14;--ink:#e7eaf0;--dim:#6f7788;--pink:#ec4899;--line:#1e242f}
+    :root{--bg:#0b0e14;--ink:#e7eaf0;--dim:#6f7788;--pink:#ec4899}
   }
   *{box-sizing:border-box}
+  html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font:15px/1.7 ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
     -webkit-font-smoothing:antialiased;
-    display:flex;flex-direction:column;align-items:center;
-    min-height:100vh;padding:0 20px;
+    display:flex;flex-direction:column;padding:0 20px;
   }
-  main{width:100%;max-width:860px;margin:auto 0;padding:72px 0 40px}
-  h1{
-    margin:0 0 14px;font-size:clamp(19px,3.6vw,30px);font-weight:500;
-    letter-spacing:-.01em;text-wrap:balance;
+  main{
+    flex:1;display:flex;align-items:center;justify-content:center;
   }
-  h1 .d{color:var(--dim)}
-  h1 .h{color:var(--pink)}
-  p{margin:0 0 34px;color:var(--dim);max-width:58ch}
-  img{display:block;width:100%;height:auto;border-radius:8px}
+  .cmd{
+    display:flex;align-items:center;gap:.55em;
+    font-size:clamp(20px,4.4vw,34px);font-weight:500;letter-spacing:-.01em;
+  }
+  .d{color:var(--dim)} .h{color:var(--pink)}
   button{
-    font:inherit;font-size:12.5px;cursor:pointer;color:var(--dim);
-    background:none;border:1px solid var(--line);border-radius:6px;
-    padding:3px 9px;margin-left:10px;vertical-align:2px;
+    font:inherit;font-size:.56em;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;
+    width:1.9em;height:1.9em;flex:none;
+    cursor:pointer;background:none;border:0;border-radius:6px;
+    opacity:.45;transition:opacity .15s;
   }
-  button:hover{color:var(--ink);border-color:var(--dim)}
-  button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
-  footer{
-    width:100%;max-width:860px;padding:0 0 40px;
-    color:var(--dim);font-size:13px;
-  }
-  a{color:var(--pink)}
+  button:hover{opacity:1}
+  button:focus-visible{outline:2px solid var(--pink);outline-offset:2px;opacity:1}
+  footer{padding:0 0 32px;text-align:center;font-size:13px}
+  a{color:var(--dim);text-decoration:none}
+  a:hover{color:var(--pink)}
+  @media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
 <body>
   <main>
-    <h1><span id="cmd">ssh you<span class="d">@</span><span class="h">chat.lahzar.com</span></span><button id="copy" type="button">copy</button></h1>
-    <p>Group chat in your terminal. Your SSH key is your account — no install, no password, no signup form.</p>
-    <img src="03-room.svg" alt="The chat: rooms, who is here, and the transcript">
+    <h1 class="cmd">
+      <span>ssh you<span class="d">@</span><span class="h">chat.lahzar.com</span></span>
+      <button id="copy" type="button" aria-label="Copy command" title="Copy">📋</button>
+    </h1>
   </main>
   <footer><a href="https://github.com/LazarKap/ssh-chat">source</a></footer>
 <script>
   document.getElementById('copy').addEventListener('click', async (e) => {
     const b = e.currentTarget;
-    try { await navigator.clipboard.writeText('ssh you@chat.lahzar.com'); b.textContent = 'copied'; }
+    try { await navigator.clipboard.writeText('ssh you@chat.lahzar.com'); b.textContent = '✅'; }
     catch { b.textContent = '⌘C'; }
-    setTimeout(() => { b.textContent = 'copy'; }, 1600);
+    setTimeout(() => { b.textContent = '📋'; }, 1500);
   });
 </script>
 </body>
