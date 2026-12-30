@@ -159,7 +159,7 @@ func (m *model) command(line string) tea.Cmd {
 		return nil
 
 	case "quit", "exit":
-		return tea.Quit
+		return tea.Sequence(altScroll(m.out, false), tea.Quit)
 	}
 
 	m.notice = "unknown command: /" + name + "  (try /help)"

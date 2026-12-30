@@ -44,7 +44,7 @@ func suggestNick(login string) string {
 func (m model) updateOnboard(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "esc":
-		return m, tea.Quit
+		return m, tea.Sequence(altScroll(m.out, false), tea.Quit)
 	case "enter":
 		switch m.stage {
 		case stageWelcome:

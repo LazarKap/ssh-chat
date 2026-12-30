@@ -98,7 +98,27 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 	return m
 }
 
-func (m model) Init() tea.Cmd { return tea.Batch(textinput.Blink, tick()) }
+func (m model) Init() tea.Cmd {
+	return tea.Batch(textinput.Blink, tick(), altScroll(m.out, true))
+}
+
+// altScroll toggles the terminal's alternate-scroll mode, which makes the
+// wheel emit arrow keys while the alternate screen is active. That gives us
+// wheel scrolling without mouse capture — capture would scroll too, but it
+// also steals selection, and you want to be able to copy what someone said.
+func altScroll(out io.Writer, on bool) tea.Cmd {
+	if out == nil {
+		return nil
+	}
+	seq := "\x1b[?1007l"
+	if on {
+		seq = "\x1b[?1007h"
+	}
+	return func() tea.Msg {
+		fmt.Fprint(out, seq)
+		return nil
+	}
+}
 
 // tickMsg drives expiry of the "x is typing" line.
 type tickMsg time.Time
@@ -238,7 +258,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		if msg.String() == "ctrl+c" || msg.String() == "ctrl+d" {
-			return m, tea.Quit
+			return m, tea.Sequence(altScroll(m.out, false), tea.Quit)
 		}
 		if m.stage != stageChat {
 			return m.updateOnboard(msg)
@@ -253,7 +273,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return sw, sw.title()
 		case "enter":
 			return m, m.send()
-		case "up", "down", "pgup", "pgdown", "home", "end":
+		case "end":
+			m.viewport.GotoBottom()
+			return m, nil
+		case "up", "down", "pgup", "pgdown", "home":
 			// Scrolling is keyboard-only now, so these go to the transcript
 			// rather than the composer.
 			var cmd tea.Cmd
@@ -271,11 +294,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmds []tea.Cmd
 	var cmd tea.Cmd
+	if _, isKey := msg.(tea.KeyMsg); isKey {
+		// Everything typeable belongs to the composer. Scrolling is handled
+		// explicitly above, by name, so the viewport's own keymap — which
+		// binds j, k, u and d — never gets to eat a letter.
+		m.compose, cmd = m.compose.Update(msg)
+		return m, tea.Batch(cmd, m.maybeTyping())
+	}
 	m.compose, cmd = m.compose.Update(msg)
 	cmds = append(cmds, cmd)
-	if _, isKey := msg.(tea.KeyMsg); isKey {
-		cmds = append(cmds, m.maybeTyping())
-	}
 	m.viewport, cmd = m.viewport.Update(msg)
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
