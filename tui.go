@@ -16,7 +16,8 @@ import (
 const (
 	sidebarW  = 18
 	headerH   = 1
-	footerH   = 2
+	footerH   = 1 // the hint line under everything
+	composeH  = 3 // the message box: border, field, border
 	historyN  = 200
 	charLimit = 400
 )
@@ -75,7 +76,7 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 
 	compose := textinput.New()
 	compose.CharLimit = charLimit
-	compose.Prompt = "› "
+	compose.Prompt = "" // the box draws the prompt, so the field does not
 	compose.Placeholder = "message #" + channels[0]
 
 	m := model{
@@ -159,7 +160,11 @@ func (m model) chatSize() (w, h int) {
 	if w < 1 {
 		w = 1
 	}
-	return w, m.bodyH()
+	h = m.bodyH() - composeH // the transcript shares the column with the box
+	if h < 1 {
+		h = 1
+	}
+	return w, h
 }
 
 func (m *model) loadChannel() {
@@ -190,7 +195,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				joined = true
 			}
 		}
-		if w := chatW - 4; w > 0 {
+		if w := chatW - 8; w > 0 {
 			m.compose.Width = w
 		}
 		m.renderMessages()
@@ -527,6 +532,27 @@ func shortDur(d time.Duration) string {
 	}
 }
 
+// composeBox draws the message field: a bordered box the width of the
+// transcript, so it reads as somewhere you type rather than a stray prompt.
+func (m model) composeBox(w int) string {
+	inner := w - 4 // borders and one column of padding each side
+	if inner < 4 {
+		inner = 4
+	}
+
+	border := m.st.divider
+	if m.notice != "" {
+		border = m.st.r.NewStyle().Foreground(tones["warn"])
+	}
+
+	return border.
+		Border(lipgloss.RoundedBorder()).
+		Padding(0, 1).
+		Width(w - 2).
+		Render(m.st.r.NewStyle().Foreground(tones["ssh"]).Render("›") + " " +
+			m.compose.View())
+}
+
 // dayRule centres a date inside a horizontal rule.
 func dayRule(day string, width int) string {
 	label := " " + day + " "
@@ -545,23 +571,33 @@ func (m model) View() string {
 		return m.onboardView()
 	}
 
-	body := m.viewport.View()
+	chatW, _ := m.chatSize()
+	column := lipgloss.JoinVertical(lipgloss.Left,
+		m.viewport.View(),
+		m.composeBox(chatW),
+	)
+
+	body := column
 	if !m.narrow() {
 		body = lipgloss.JoinHorizontal(lipgloss.Top,
 			m.sidebar(),
 			m.st.divider.Render(strings.Repeat("│\n", m.bodyH())),
-			m.viewport.View(),
+			column,
 		)
 	}
 
-	footer := m.st.dim.Render("tab switch · ↑↓ scroll · /help for commands · ctrl+c quit")
+	hint := m.st.dim.Render("tab switch · ↑↓ scroll · /help for commands · ctrl+c quit")
+	if m.narrow() {
+		hint = m.st.dim.Render("tab · ↑↓ · /help")
+	}
 	if t := m.typingLine(); t != "" {
-		footer = m.st.fg("key").Render("✎ " + t)
+		hint = m.st.fg("key").Render("✎ " + t)
 	}
 	if m.notice != "" {
-		footer = m.st.fg("warn").Render(m.notice)
+		hint = m.st.fg("warn").Render(m.notice)
 	}
-	return strings.Join([]string{m.header(), body, m.compose.View(), footer}, "\n")
+
+	return strings.Join([]string{m.header(), body, hint}, "\n")
 }
 
 func (m model) header() string {
