@@ -7,7 +7,7 @@
 <meta name="description" content="Group chat in your terminal. Your SSH key is your account.">
 <meta property="og:title" content="ssh you@chat.lahzar.com">
 <meta property="og:description" content="Group chat in your terminal. Your SSH key is your account.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b0e14'/><path d='M9 10l6 6-6 6M18 22h6' stroke='%23ec4899' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <style>
   :root{--bg:#fbfbfc;--ink:#15181f;--dim:#8a909c;--pink:#d6336c}
   @media (prefers-color-scheme:dark){
@@ -30,34 +30,44 @@
   }
   .d{color:var(--dim)} .h{color:var(--pink)}
   button{
-    font:inherit;font-size:.56em;line-height:1;
     display:inline-flex;align-items:center;justify-content:center;
-    width:1.9em;height:1.9em;flex:none;
-    cursor:pointer;background:none;border:0;border-radius:6px;
-    opacity:.45;transition:opacity .15s;
+    width:1.15em;height:1.15em;flex:none;padding:0;
+    cursor:pointer;background:none;border:0;color:var(--dim);
+    transition:color .15s,transform .12s;
   }
-  button:hover{opacity:1}
-  button:focus-visible{outline:2px solid var(--pink);outline-offset:2px;opacity:1}
+  button svg{width:100%;height:100%;display:block}
+  button:hover{color:var(--ink)}
+  button:active{transform:scale(.92)}
+  button.ok{color:var(--pink)}
+  button:focus-visible{outline:2px solid var(--pink);outline-offset:4px;border-radius:4px;color:var(--ink)}
   footer{padding:0 0 32px;text-align:center;font-size:13px}
   a{color:var(--dim);text-decoration:none}
   a:hover{color:var(--pink)}
-  @media (prefers-reduced-motion:reduce){button{transition:none}}
+  @media (prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
 </style>
 </head>
 <body>
   <main>
     <h1 class="cmd">
       <span>ssh you<span class="d">@</span><span class="h">chat.lahzar.com</span></span>
-      <button id="copy" type="button" aria-label="Copy command" title="Copy">📋</button>
+      <button id="copy" type="button" aria-label="Copy command" title="Copy">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="12" height="12" rx="2.5"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+      </button>
     </h1>
   </main>
   <footer><a href="https://github.com/LazarKap/ssh-chat">source</a></footer>
 <script>
-  document.getElementById('copy').addEventListener('click', async (e) => {
-    const b = e.currentTarget;
-    try { await navigator.clipboard.writeText('ssh you@chat.lahzar.com'); b.textContent = '✅'; }
-    catch { b.textContent = '⌘C'; }
-    setTimeout(() => { b.textContent = '📋'; }, 1500);
+  const COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+  const btn = document.getElementById('copy');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText('ssh you@chat.lahzar.com'); } catch { return; }
+    btn.innerHTML = DONE; btn.classList.add('ok'); btn.title = 'Copied';
+    setTimeout(() => { btn.innerHTML = COPY; btn.classList.remove('ok'); btn.title = 'Copy'; }, 1500);
   });
 </script>
 </body>
