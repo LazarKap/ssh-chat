@@ -14,12 +14,13 @@ import (
 )
 
 const (
-	sidebarW  = 18
-	headerH   = 1
-	footerH   = 1 // the hint line under everything
-	composeH  = 3 // the message box: border, field, border
-	historyN  = 200
-	charLimit = 400
+	sidebarMin = 18
+	sidebarMax = 26
+	headerH    = 1
+	footerH    = 1 // the hint line under everything
+	composeH   = 3 // the message box: border, field, border
+	historyN   = 200
+	charLimit  = 400
 )
 
 // presenceMsg carries the current online roster to every session.
@@ -130,6 +131,19 @@ func tick() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
+// sideW widens the sidebar on a roomy window. A fixed 18 columns looks like a
+// sliver next to a 200-column transcript.
+func (m model) sideW() int {
+	switch {
+	case m.width >= 180:
+		return sidebarMax
+	case m.width >= 130:
+		return 22
+	default:
+		return sidebarMin
+	}
+}
+
 // gutter keeps the transcript off the divider, so text is not glued to the
 // edge of the pane.
 const gutter = "  "
@@ -153,7 +167,7 @@ func (m model) bodyH() int {
 // chatSize clamps the transcript pane to at least 1x1, so a tiny or size-less
 // terminal cannot hand the viewport negative dimensions.
 func (m model) chatSize() (w, h int) {
-	w = m.width - sidebarW - 1
+	w = m.width - m.sideW() - 1
 	if m.narrow() {
 		w = m.width
 	}
@@ -419,36 +433,62 @@ func (m *model) renderMessages() {
 	msgs := m.msgs[channels[m.channel]]
 	if len(msgs) == 0 {
 		ch := channels[m.channel]
-		empty := []string{"",
+		m.viewport.SetContent(strings.Join([]string{"",
 			gutter + m.st.fg("chan").Bold(true).Render("#"+ch),
 			gutter + m.st.soft.Render(topics[ch]),
 			"",
 			gutter + m.st.dim.Render("No messages yet — be the first."),
-		}
-		m.viewport.SetContent(strings.Join(empty, "\n"))
+		}, "\n"))
 		return
 	}
 
-	// One fixed column for names means every message body starts at the same
-	// place, so a grouped continuation lines up under the text it continues
-	// rather than under the name above it.
+	// One grid for every row: time, then a right-aligned name column, then the
+	// body. Right-aligning the names makes the body's left edge a straight
+	// line no matter how long anyone's nick is, and gives emotes and system
+	// notices somewhere to put their marker that lines up with the names.
 	nickW := 6
 	for _, msg := range msgs {
 		if msg.Kind == KindMsg && len(msg.Username) > nickW {
 			nickW = len(msg.Username)
 		}
 	}
-	if nickW > 14 {
-		nickW = 14
+	if nickW > 12 {
+		nickW = 12
 	}
-	bodyAt := len(gutter) + 5 + 2 + nickW + 2 // gutter + hh:mm + gap + name + gap
+	bodyAt := len(gutter) + 5 + 2 + nickW + 2
 	indent := strings.Repeat(" ", bodyAt)
 
-	wrapW := m.viewport.Width - bodyAt - 1
-	if wrapW < 12 {
-		wrapW = 12
+	// Cap the measure. A terminal can be 300 columns wide; a line of prose
+	// stops being readable long before that.
+	wrapW := m.viewport.Width - bodyAt - len(gutter)
+	if wrapW > 96 {
+		wrapW = 96
+	}
+	if wrapW < 16 {
+		wrapW = 16
 	}
 	wrap := lipgloss.NewStyle().Width(wrapW)
+
+	// col lays one row on the grid: body wrapped, and hanging to its own
+	// column rather than running back under the timestamps.
+	col := func(stamp, name, body string) string {
+		var out []string
+		for i, l := range strings.Split(wrap.Render(body), "\n") {
+			if i == 0 {
+				out = append(out, gutter+stamp+"  "+name+"  "+l)
+			} else {
+				out = append(out, indent+l)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+	// rightIn pads a value to sit flush against the body column.
+	rightIn := func(plain, styled string) string {
+		if n := nickW - lipgloss.Width(plain); n > 0 {
+			return strings.Repeat(" ", n) + styled
+		}
+		return styled
+	}
 
 	var (
 		lines   []string
@@ -456,23 +496,10 @@ func (m *model) renderMessages() {
 		prevDay string
 		mention = "@" + strings.ToLower(m.user.Username)
 	)
-	// hang indents wrapped lines to the body column, so long messages stay in
-	// their own column instead of running back under the timestamps.
-	hang := func(text string) string {
-		out := []string{}
-		for i, l := range strings.Split(wrap.Render(text), "\n") {
-			if i == 0 {
-				out = append(out, l)
-			} else {
-				out = append(out, indent+l)
-			}
-		}
-		return strings.Join(out, "\n")
-	}
-
 	for _, msg := range msgs {
 		if day := msg.At.Local().Format("Mon 2 Jan"); day != prevDay {
-			lines = append(lines, "", m.st.divider.Render(gutter+dayRule(day, m.viewport.Width-len(gutter)*2)))
+			rule := dayRule(day, m.viewport.Width-len(gutter)*2)
+			lines = append(lines, "", m.st.divider.Render(gutter+rule), "")
 			prevDay = day
 			prev = Message{}
 		}
@@ -481,35 +508,37 @@ func (m *model) renderMessages() {
 
 		switch msg.Kind {
 		case KindSystem:
-			lines = append(lines, gutter+stamp+"  "+m.st.fg("ok").Render("→ "+msg.Body))
+			lines = append(lines, col(stamp,
+				rightIn("→", m.st.fg("ok").Render("→")),
+				m.st.fg("ok").Render(msg.Body)))
 			prev = Message{}
 			continue
 		case KindEmote:
-			lines = append(lines, gutter+stamp+"  "+
-				m.st.fg("warn").Render("✦ "+msg.Username+" "+msg.Body))
+			lines = append(lines, col(stamp,
+				rightIn("✦", m.st.fg("warn").Render("✦")),
+				m.st.fg("warn").Render(msg.Username+" "+msg.Body)))
 			prev = Message{}
 			continue
 		}
 
-		flagged := strings.Contains(strings.ToLower(msg.Body), mention) &&
-			msg.Username != m.user.Username
-		grouped := prev.Username == msg.Username && prev.Kind == KindMsg &&
-			msg.At.Sub(prev.At) < 5*time.Minute
-
-		var line string
-		if grouped {
-			line = indent + hang(msg.Body)
-		} else {
-			name := msg.Username
-			if len(name) > nickW {
-				name = name[:nickW]
-			}
-			pad := strings.Repeat(" ", nickW-len(name))
-			line = gutter + stamp + "  " +
-				m.st.nameOf(msg.Username, msg.Color).Render(name) + pad + "  " + hang(msg.Body)
+		name := msg.Username
+		if len(name) > nickW {
+			name = name[:nickW-1] + "…"
 		}
-		if flagged {
-			line = m.st.fg("you").Render("▌") + strings.TrimPrefix(line, gutter[:1])
+		styled := rightIn(name, m.st.nameOf(msg.Username, msg.Color).Render(name))
+
+		// Consecutive lines from one person within five minutes keep the grid
+		// but drop the repetition, so a back-and-forth reads as conversation.
+		if prev.Username == msg.Username && prev.Kind == KindMsg &&
+			msg.At.Sub(prev.At) < 5*time.Minute {
+			stamp = m.st.dim.Render("     ")
+			styled = strings.Repeat(" ", nickW)
+		}
+
+		line := col(stamp, styled, msg.Body)
+		if strings.Contains(strings.ToLower(msg.Body), mention) &&
+			msg.Username != m.user.Username {
+			line = m.st.fg("you").Render("▌") + strings.TrimPrefix(line, " ")
 		}
 		lines = append(lines, line)
 		prev = msg
@@ -548,6 +577,7 @@ func (m model) composeBox(w int) string {
 	return border.
 		Border(lipgloss.RoundedBorder()).
 		Padding(0, 1).
+		MarginLeft(len(gutter)).
 		Width(w - 2).
 		Render(m.st.r.NewStyle().Foreground(tones["ssh"]).Render("›") + " " +
 			m.compose.View())
@@ -572,9 +602,16 @@ func (m model) View() string {
 	}
 
 	chatW, _ := m.chatSize()
+	boxW := chatW - len(gutter)*2
+	if boxW > 104 {
+		boxW = 104 // keep the field in proportion with the text measure
+	}
+	if boxW < 12 {
+		boxW = chatW
+	}
 	column := lipgloss.JoinVertical(lipgloss.Left,
 		m.viewport.View(),
-		m.composeBox(chatW),
+		m.composeBox(boxW),
 	)
 
 	body := column
@@ -638,6 +675,7 @@ func (m model) header() string {
 }
 
 func (m model) sidebar() string {
+	sw := m.sideW()
 	var top strings.Builder
 
 	top.WriteString(m.st.heading.Render(" ROOMS") + "\n")
@@ -653,13 +691,13 @@ func (m model) sidebar() string {
 			if n > 9 {
 				count = "9+"
 			}
-			pad := sidebarW - lipgloss.Width(label) - len(count) - 2
+			pad := sw - lipgloss.Width(label) - len(count) - 2
 			if pad < 1 {
 				pad = 1
 			}
 			label += strings.Repeat(" ", pad) + m.st.fg("you").Render(count)
 		}
-		top.WriteString(style.Width(sidebarW).Render(label) + "\n")
+		top.WriteString(style.Width(sw).Render(label) + "\n")
 	}
 
 	top.WriteString("\n" + m.st.heading.Render(fmt.Sprintf(" HERE  %d", len(m.online))) + "\n")
@@ -674,7 +712,7 @@ func (m model) sidebar() string {
 	// Numbers worth glancing at. Dropped first when the window is short,
 	// because the roster matters more than the trivia.
 	stat := func(label, value string) string {
-		pad := sidebarW - 2 - len(label) - len(value)
+		pad := sw - 2 - len(label) - len(value)
 		if pad < 1 {
 			pad = 1
 		}
@@ -691,7 +729,7 @@ func (m model) sidebar() string {
 	// A pinned panel at the bottom, so your own identity is always on screen
 	// rather than something you have to remember.
 	var bottom strings.Builder
-	bottom.WriteString(m.st.divider.Render(strings.Repeat("─", sidebarW)) + "\n")
+	bottom.WriteString(m.st.divider.Render(strings.Repeat("─", sw)) + "\n")
 	if m.user != nil {
 		bottom.WriteString(" " + m.st.dot("ok") + " " +
 			m.st.nameOf(m.user.Username, m.user.Color).Render(m.user.Username) + "\n")
@@ -710,6 +748,6 @@ func (m model) sidebar() string {
 		fill = 0
 	}
 
-	return lipgloss.NewStyle().Width(sidebarW).Height(body).Render(
+	return lipgloss.NewStyle().Width(sw).Height(body).Render(
 		content + strings.Repeat("\n", fill) + bottom.String())
 }
