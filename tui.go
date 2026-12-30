@@ -575,7 +575,7 @@ func (m model) composeBox(w int) string {
 		inner = 4
 	}
 
-	border := m.st.r.NewStyle().Foreground(lipgloss.Color("#3a4454"))
+	border := m.st.divider
 	if m.notice != "" {
 		border = m.st.r.NewStyle().Foreground(tones["warn"])
 	}
@@ -655,9 +655,9 @@ func (m model) View() string {
 }
 
 func (m model) header() string {
-	left := m.st.pill("ssh", "ssh") + " " +
+	left := m.st.pill("ssh", "ssh") + "  " +
 		m.st.fg("chan").Bold(true).Render("#"+channels[m.channel]) +
-		m.st.dim.Render("  "+topics[channels[m.channel]])
+		m.st.dim.Render("   "+topics[channels[m.channel]])
 	if m.narrow() {
 		// The sidebar is gone, so the header carries the room, the head count
 		// and a mark for any other room with something waiting.
@@ -698,28 +698,26 @@ func (m model) rail() string {
 	sw := m.sideW()
 	var top strings.Builder
 
-	top.WriteString(m.st.section("chan", "ROOMS", sw) + "\n")
+	top.WriteString(m.st.section("chan", " ROOMS") + "\n")
 	for i, ch := range channels {
-		label := " #" + ch
-		style := m.st.r.NewStyle().Foreground(lipgloss.Color("#9aa3b2"))
+		var row string
+		plain := "  #" + ch
 		if i == m.channel {
-			label = m.st.fg("ssh").Render("▌") + "#" + ch
-			style = m.st.r.NewStyle().Bold(true).
-				Foreground(lipgloss.Color("#f9fafb")).
-				Background(lipgloss.Color("#2a3140"))
+			row = m.st.fg("ssh").Render("▌") + " " +
+				m.st.bold.Foreground(lipgloss.Color("#f3f4f6")).Render("#"+ch)
+		} else {
+			row = "  " + m.st.soft.Render("#"+ch)
 		}
 		if n := m.unread[ch]; n > 0 && i != m.channel {
 			count := fmt.Sprintf("%d", n)
 			if n > 9 {
 				count = "9+"
 			}
-			pad := sw - lipgloss.Width(label) - len(count) - 1
-			if pad < 1 {
-				pad = 1
+			if pad := sw - len(plain) - len(count) - 1; pad > 0 {
+				row += strings.Repeat(" ", pad) + m.st.fg("you").Bold(true).Render(count)
 			}
-			label += strings.Repeat(" ", pad) + m.st.fg("you").Bold(true).Render(count)
 		}
-		top.WriteString(style.Width(sw).Render(label) + "\n")
+		top.WriteString(row + "\n")
 	}
 
 	if !m.showRoster() {
@@ -745,7 +743,7 @@ func (m model) roster() string {
 
 func (m model) hereBlock(w int) string {
 	var b strings.Builder
-	b.WriteString(m.st.section("ok", fmt.Sprintf("HERE  %d", len(m.online)), w) + "\n")
+	b.WriteString(m.st.section("ok", " HERE") + m.st.dim.Render(fmt.Sprintf("  %d", len(m.online))) + "\n")
 	for _, u := range m.online {
 		line := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
 		if m.user != nil && u.Name == m.user.Username {
@@ -763,10 +761,10 @@ func (m model) statsBlock(w int) string {
 			pad = 1
 		}
 		return " " + m.st.dim.Render(label) + strings.Repeat(" ", pad) +
-			m.st.fg("chan").Render(value)
+			m.st.soft.Render(value)
 	}
 	var b strings.Builder
-	b.WriteString(m.st.section("key", "SERVER", w) + "\n")
+	b.WriteString(m.st.section("key", " SERVER") + "\n")
 	b.WriteString(stat("members", fmt.Sprintf("%d", m.stats.Members)) + "\n")
 	b.WriteString(stat("messages", fmt.Sprintf("%d", m.stats.Messages)) + "\n")
 	b.WriteString(stat("today", fmt.Sprintf("%d", m.stats.Today)) + "\n")
