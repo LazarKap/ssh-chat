@@ -107,6 +107,14 @@ func tick() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
+// narrowW is the point below which the sidebar costs more than it gives. A
+// phone in portrait is around 46 columns; the sidebar alone is 18 of them.
+const narrowW = 62
+
+// narrow reports whether to drop the sidebar and give the transcript the
+// whole width.
+func (m model) narrow() bool { return m.width > 0 && m.width < narrowW }
+
 // bodyH is the height shared by the sidebar and the transcript.
 func (m model) bodyH() int {
 	if h := m.height - headerH - footerH; h > 0 {
@@ -119,6 +127,9 @@ func (m model) bodyH() int {
 // terminal cannot hand the viewport negative dimensions.
 func (m model) chatSize() (w, h int) {
 	w = m.width - sidebarW - 1
+	if m.narrow() {
+		w = m.width
+	}
 	if w < 1 {
 		w = 1
 	}
@@ -450,11 +461,14 @@ func (m model) View() string {
 		return m.onboardView()
 	}
 
-	body := lipgloss.JoinHorizontal(lipgloss.Top,
-		m.sidebar(),
-		m.st.divider.Render(strings.Repeat("│\n", m.bodyH())),
-		m.viewport.View(),
-	)
+	body := m.viewport.View()
+	if !m.narrow() {
+		body = lipgloss.JoinHorizontal(lipgloss.Top,
+			m.sidebar(),
+			m.st.divider.Render(strings.Repeat("│\n", m.bodyH())),
+			m.viewport.View(),
+		)
+	}
 
 	footer := m.st.dim.Render("tab switch · ↑↓ scroll · /help for commands · ctrl+c quit")
 	if t := m.typingLine(); t != "" {
@@ -468,6 +482,27 @@ func (m model) View() string {
 
 func (m model) header() string {
 	left := m.st.pill("ssh", "ssh") + m.st.soft.Render("  chat.lahzar.com")
+	if m.narrow() {
+		// The sidebar is gone, so the header carries the room, the head count
+		// and a mark for any other room with something waiting.
+		left = m.st.pill("ssh", "ssh") + " " +
+			m.st.fg("chan").Bold(true).Render("#"+channels[m.channel])
+		unread := 0
+		for ch, n := range m.unread {
+			if ch != channels[m.channel] {
+				unread += n
+			}
+		}
+		right := m.st.dim.Render(fmt.Sprintf("%d here", len(m.online)))
+		if unread > 0 {
+			right = m.st.fg("you").Render(fmt.Sprintf("%d● ", unread)) + right
+		}
+		gap := m.width - lipgloss.Width(left) - lipgloss.Width(right)
+		if gap < 1 {
+			gap = 1
+		}
+		return left + strings.Repeat(" ", gap) + right
+	}
 
 	status := fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online))
 	right := m.st.dim.Render(status)
