@@ -124,6 +124,21 @@ func (h *Hub) broadcast(msg tea.Msg) {
 	}
 }
 
+// banner is the only chance to say anything to someone who cannot get in.
+const banner = `
+  ssh — chat over ssh
+
+  Your SSH key is your account, and this connection offered none.
+  Make one, then try again:
+
+      ssh-keygen -t ed25519
+
+  Most clients then offer it automatically. If yours does not:
+
+      ssh -i ~/.ssh/id_ed25519 you@chat.lahzar.com
+
+`
+
 func env(key, fallback string) string {
 	if v := os.Getenv(key); v != "" {
 		return v
@@ -156,6 +171,9 @@ func main() {
 		// Every key is welcome. A key we have not seen becomes a new account,
 		// which is the whole point: no signup form.
 		wish.WithPublicKeyAuth(func(ssh.Context, ssh.PublicKey) bool { return true }),
+		// Shown before authentication, so a client with no key at all gets an
+		// explanation instead of a bare "permission denied (publickey)".
+		wish.WithBanner(banner),
 		wish.WithMiddleware(
 			// The cap, not the choice: the per-session renderer still degrades to
 			// whatever the client's TERM actually supports. Allowing truecolor
