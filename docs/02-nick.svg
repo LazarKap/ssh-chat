@@ -5,7 +5,7 @@
 <circle cx="18" cy="15" r="5.2" fill="#ff5f56"/>
 <circle cx="35" cy="15" r="5.2" fill="#ffbd2e"/>
 <circle cx="52" cy="15" r="5.2" fill="#27c93f"/>
-<text x="412" y="19" fill="#9ca3af" font-size="11" text-anchor="middle">ssh lahzar@chat.lahzar.com</text>
+<text x="412" y="19" fill="#9ca3af" font-size="11" text-anchor="middle">ssh chat.lahzar.com</text>
 <text x="139.8" y="148.0" fill="#ff5f87" xml:space="preserve">╭────────────────────────────────────────────────────────────────╮</text>
 <text x="139.8" y="166.0" fill="#ff5f87" xml:space="preserve">│</text>
 <text x="676.0" y="166.0" fill="#ff5f87" xml:space="preserve">│</text>
@@ -39,7 +39,7 @@
 <text x="172.8" y="346.0" fill="#5f5f87" xml:space="preserve">ed25519 key</text>
 <text x="676.0" y="346.0" fill="#ff5f87" xml:space="preserve">│</text>
 <text x="139.8" y="364.0" fill="#ff5f87" xml:space="preserve">│</text>
-<text x="172.8" y="364.0" fill="#5f5f87" xml:space="preserve">SHA256:jEt4VoPlUckAEdbo7ALjtAoysqS0CYOmd2eI2tAWCFc</text>
+<text x="172.8" y="364.0" fill="#5f5f87" xml:space="preserve">SHA256:8sqyig2qQ5F7EtkS0Hn4D9KLxtzQDFBZsJJxPc1R3qw</text>
 <text x="676.0" y="364.0" fill="#ff5f87" xml:space="preserve">│</text>
 <text x="139.8" y="382.0" fill="#ff5f87" xml:space="preserve">│</text>
 <text x="676.0" y="382.0" fill="#ff5f87" xml:space="preserve">│</text>

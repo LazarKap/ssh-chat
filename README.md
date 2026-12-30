@@ -64,7 +64,8 @@ binary instead of a 500 MB Electron app.
 | ⌨️ **Keyboard-first** | `tab` cycles channels, `↑↓` scrolls, `enter` sends. No mouse capture, so your terminal's own text selection still works. |
 | ✏️ **Slash commands** | `/nick` rename · `/color` recolour yourself · `/me` emote · `/who` · `/clear` · `/help` |
 | ⌨️ **Typing indicators** | See `marko is typing…` as it happens. |
-| 🔔 **Unread markers** | A dot on any channel with messages you haven't seen. |
+| 🔔 **Unread markers** | A count on any room with messages you haven't seen. |
+| 📊 **Server stats** | Members, messages, today's traffic and uptime in the sidebar. |
 | 📣 **Mentions** | Lines containing `@yournick` get a marker down the side. |
 | 🔊 **Notifications** | Terminal bell, a real desktop notification where the terminal supports it, and an unread count in the window title. |
 | 📦 **One static binary** | Pure-Go SQLite. No libc, no database server, nothing to install on the host. |

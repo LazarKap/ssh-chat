@@ -5,7 +5,7 @@
 <circle cx="18" cy="15" r="5.2" fill="#ff5f56"/>
 <circle cx="35" cy="15" r="5.2" fill="#ffbd2e"/>
 <circle cx="52" cy="15" r="5.2" fill="#27c93f"/>
-<text x="412" y="19" fill="#9ca3af" font-size="11" text-anchor="middle">ssh lahzar@chat.lahzar.com</text>
+<text x="412" y="19" fill="#9ca3af" font-size="11" text-anchor="middle">ssh chat.lahzar.com</text>
 <text x="139.8" y="184.0" fill="#ff5f87" xml:space="preserve">╭────────────────────────────────────────────────────────────────╮</text>
 <text x="139.8" y="202.0" fill="#ff5f87" xml:space="preserve">│</text>
 <text x="676.0" y="202.0" fill="#ff5f87" xml:space="preserve">│</text>

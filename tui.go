@@ -49,6 +49,8 @@ type model struct {
 
 	notice string // transient feedback from a slash command
 
+	stats        Stats
+	ticks        int
 	typing       map[string]map[string]time.Time // channel -> who -> last seen
 	unread       map[string]int                  // channel -> messages missed
 	lastTypingAt time.Time                       // throttles our own typing pings
@@ -127,6 +129,10 @@ func tick() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
+// gutter keeps the transcript off the divider, so text is not glued to the
+// edge of the pane.
+const gutter = "  "
+
 // narrowW is the point below which the sidebar costs more than it gives. A
 // phone in portrait is around 46 columns; the sidebar alone is 18 of them.
 const narrowW = 62
@@ -199,7 +205,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case tickMsg:
-		return m, tick() // the view re-reads expiry times on every render
+		// Stats come from the database, so re-read them occasionally rather
+		// than on every frame.
+		m.ticks++
+		if m.ticks%10 == 1 {
+			m.stats = m.store.Stats()
+		}
+		return m, tick()
 
 	case typingMsg:
 		if m.typing[msg.Channel] == nil {
@@ -403,17 +415,33 @@ func (m *model) renderMessages() {
 	if len(msgs) == 0 {
 		ch := channels[m.channel]
 		empty := []string{"",
-			"  " + m.st.fg("chan").Bold(true).Render("#"+ch),
-			"  " + m.st.soft.Render(topics[ch]),
+			gutter + m.st.fg("chan").Bold(true).Render("#"+ch),
+			gutter + m.st.soft.Render(topics[ch]),
 			"",
-			"  " + m.st.dim.Render("No messages yet — be the first."),
+			gutter + m.st.dim.Render("No messages yet — be the first."),
 		}
 		m.viewport.SetContent(strings.Join(empty, "\n"))
 		return
 	}
-	wrapW := m.viewport.Width - 2
-	if wrapW < 1 {
-		wrapW = 1
+
+	// One fixed column for names means every message body starts at the same
+	// place, so a grouped continuation lines up under the text it continues
+	// rather than under the name above it.
+	nickW := 6
+	for _, msg := range msgs {
+		if msg.Kind == KindMsg && len(msg.Username) > nickW {
+			nickW = len(msg.Username)
+		}
+	}
+	if nickW > 14 {
+		nickW = 14
+	}
+	bodyAt := len(gutter) + 5 + 2 + nickW + 2 // gutter + hh:mm + gap + name + gap
+	indent := strings.Repeat(" ", bodyAt)
+
+	wrapW := m.viewport.Width - bodyAt - 1
+	if wrapW < 12 {
+		wrapW = 12
 	}
 	wrap := lipgloss.NewStyle().Width(wrapW)
 
@@ -422,12 +450,24 @@ func (m *model) renderMessages() {
 		prev    Message
 		prevDay string
 		mention = "@" + strings.ToLower(m.user.Username)
-		indent  = strings.Repeat(" ", 6)
 	)
+	// hang indents wrapped lines to the body column, so long messages stay in
+	// their own column instead of running back under the timestamps.
+	hang := func(text string) string {
+		out := []string{}
+		for i, l := range strings.Split(wrap.Render(text), "\n") {
+			if i == 0 {
+				out = append(out, l)
+			} else {
+				out = append(out, indent+l)
+			}
+		}
+		return strings.Join(out, "\n")
+	}
+
 	for _, msg := range msgs {
-		// A dated divider whenever the conversation crosses midnight.
 		if day := msg.At.Local().Format("Mon 2 Jan"); day != prevDay {
-			lines = append(lines, m.st.divider.Render(dayRule(day, wrapW)))
+			lines = append(lines, "", m.st.divider.Render(gutter+dayRule(day, m.viewport.Width-len(gutter)*2)))
 			prevDay = day
 			prev = Message{}
 		}
@@ -436,38 +476,55 @@ func (m *model) renderMessages() {
 
 		switch msg.Kind {
 		case KindSystem:
-			lines = append(lines, wrap.Render(stamp+" "+m.st.fg("ok").Render("→ "+msg.Body)))
+			lines = append(lines, gutter+stamp+"  "+m.st.fg("ok").Render("→ "+msg.Body))
 			prev = Message{}
 			continue
 		case KindEmote:
-			lines = append(lines, wrap.Render(stamp+" "+
-				m.st.fg("warn").Render("✦ "+msg.Username+" "+msg.Body)))
+			lines = append(lines, gutter+stamp+"  "+
+				m.st.fg("warn").Render("✦ "+msg.Username+" "+msg.Body))
 			prev = Message{}
 			continue
 		}
 
-		body := msg.Body
-		flagged := strings.Contains(strings.ToLower(body), mention) &&
+		flagged := strings.Contains(strings.ToLower(msg.Body), mention) &&
 			msg.Username != m.user.Username
-
-		// Consecutive lines from the same person within five minutes drop the
-		// repeated name, so a back-and-forth reads as a conversation.
 		grouped := prev.Username == msg.Username && prev.Kind == KindMsg &&
 			msg.At.Sub(prev.At) < 5*time.Minute
 
 		var line string
 		if grouped {
-			line = indent + body
+			line = indent + hang(msg.Body)
 		} else {
-			line = stamp + " " + m.st.nameOf(msg.Username, msg.Color).Render(msg.Username) + "  " + body
+			name := msg.Username
+			if len(name) > nickW {
+				name = name[:nickW]
+			}
+			pad := strings.Repeat(" ", nickW-len(name))
+			line = gutter + stamp + "  " +
+				m.st.nameOf(msg.Username, msg.Color).Render(name) + pad + "  " + hang(msg.Body)
 		}
 		if flagged {
-			line = m.st.fg("you").Render("▌") + line
+			line = m.st.fg("you").Render("▌") + strings.TrimPrefix(line, gutter[:1])
 		}
-		lines = append(lines, wrap.Render(line))
+		lines = append(lines, line)
 		prev = msg
 	}
 	m.viewport.SetContent(strings.Join(lines, "\n"))
+}
+
+// shortDur renders a duration the way a status line should: one or two units,
+// no decimals, no "0s".
+func shortDur(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh %dm", int(d.Hours()), int(d.Minutes())%60)
+	default:
+		return fmt.Sprintf("%dd %dh", int(d.Hours())/24, int(d.Hours())%24)
+	}
 }
 
 // dayRule centres a date inside a horizontal rule.
@@ -578,6 +635,23 @@ func (m model) sidebar() string {
 		top.WriteString(line + "\n")
 	}
 
+	// Numbers worth glancing at. Dropped first when the window is short,
+	// because the roster matters more than the trivia.
+	stat := func(label, value string) string {
+		pad := sidebarW - 2 - len(label) - len(value)
+		if pad < 1 {
+			pad = 1
+		}
+		return " " + m.st.dim.Render(label) + strings.Repeat(" ", pad) +
+			m.st.soft.Render(value)
+	}
+	var statBlock strings.Builder
+	statBlock.WriteString("\n" + m.st.heading.Render(" SERVER") + "\n")
+	statBlock.WriteString(stat("members", fmt.Sprintf("%d", m.stats.Members)) + "\n")
+	statBlock.WriteString(stat("messages", fmt.Sprintf("%d", m.stats.Messages)) + "\n")
+	statBlock.WriteString(stat("today", fmt.Sprintf("%d", m.stats.Today)) + "\n")
+	statBlock.WriteString(stat("uptime", shortDur(time.Since(startedAt))))
+
 	// A pinned panel at the bottom, so your own identity is always on screen
 	// rather than something you have to remember.
 	var bottom strings.Builder
@@ -589,11 +663,17 @@ func (m model) sidebar() string {
 	bottom.WriteString(m.st.dim.Render(" type /help"))
 
 	body := m.bodyH()
-	fill := body - lipgloss.Height(top.String()) - lipgloss.Height(bottom.String())
+	content := top.String()
+	used := lipgloss.Height(content) + lipgloss.Height(bottom.String())
+	if used+lipgloss.Height(statBlock.String()) <= body {
+		content += statBlock.String()
+		used = lipgloss.Height(content) + lipgloss.Height(bottom.String())
+	}
+	fill := body - used
 	if fill < 0 {
 		fill = 0
 	}
 
 	return lipgloss.NewStyle().Width(sidebarW).Height(body).Render(
-		top.String() + strings.Repeat("\n", fill) + bottom.String())
+		content + strings.Repeat("\n", fill) + bottom.String())
 }

@@ -225,6 +225,24 @@ func (s *Store) NickAvailable(nick string) bool {
 	return n == 0
 }
 
+// Stats is the handful of numbers worth showing in the sidebar: enough to
+// make an empty room feel inhabited rather than abandoned.
+type Stats struct {
+	Members  int
+	Messages int
+	Today    int
+}
+
+func (s *Store) Stats() Stats {
+	var st Stats
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&st.Members)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM messages`).Scan(&st.Messages)
+	_ = s.db.QueryRow(
+		`SELECT COUNT(*) FROM messages WHERE at >= date('now','start of day')`).
+		Scan(&st.Today)
+	return st
+}
+
 // Recent returns the last n messages in a channel, oldest first.
 func (s *Store) Recent(channel string, n int) ([]Message, error) {
 	rows, err := s.db.Query(`

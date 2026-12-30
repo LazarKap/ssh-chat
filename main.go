@@ -131,6 +131,9 @@ func env(key, fallback string) string {
 	return fallback
 }
 
+// startedAt backs the uptime shown in the sidebar.
+var startedAt = time.Now()
+
 func main() {
 	var (
 		host    = env("SSHCHAT_HOST", "0.0.0.0")
