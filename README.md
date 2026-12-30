@@ -99,7 +99,7 @@ Named colours: `red orange amber yellow lime green teal cyan sky blue indigo vio
 
 ```mermaid
 flowchart LR
-    A["💻 ssh you@host"] -->|public key| B{known key?}
+    A["💻 ssh chat.lahzar.com"] -->|public key| B{known key?}
     B -->|no| C["📝 onboarding<br/>pick a nick"]
     B -->|yes| D["💬 chat"]
     C --> D
