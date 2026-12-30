@@ -134,15 +134,18 @@ func tick() tea.Cmd {
 // sideW widens the sidebar on a roomy window. A fixed 18 columns looks like a
 // sliver next to a 200-column transcript.
 func (m model) sideW() int {
-	switch {
-	case m.width >= 180:
-		return sidebarMax
-	case m.width >= 130:
+	if m.width >= 150 {
 		return 22
-	default:
-		return sidebarMin
 	}
+	return sidebarMin
 }
+
+// rosterW is the right-hand panel: who is here and the server numbers. It
+// only appears when there is room for it, the way a chat app drops its member
+// list on a narrow window.
+const rosterW = 24
+
+func (m model) showRoster() bool { return m.width >= 110 }
 
 // gutter keeps the transcript off the divider, so text is not glued to the
 // edge of the pane.
@@ -168,6 +171,9 @@ func (m model) bodyH() int {
 // terminal cannot hand the viewport negative dimensions.
 func (m model) chatSize() (w, h int) {
 	w = m.width - m.sideW() - 1
+	if m.showRoster() {
+		w -= rosterW + 1
+	}
 	if m.narrow() {
 		w = m.width
 	}
@@ -461,8 +467,8 @@ func (m *model) renderMessages() {
 	// Cap the measure. A terminal can be 300 columns wide; a line of prose
 	// stops being readable long before that.
 	wrapW := m.viewport.Width - bodyAt - len(gutter)
-	if wrapW > 96 {
-		wrapW = 96
+	if wrapW > 120 {
+		wrapW = 120
 	}
 	if wrapW < 16 {
 		wrapW = 16
@@ -569,7 +575,7 @@ func (m model) composeBox(w int) string {
 		inner = 4
 	}
 
-	border := m.st.divider
+	border := m.st.r.NewStyle().Foreground(lipgloss.Color("#3a4454"))
 	if m.notice != "" {
 		border = m.st.r.NewStyle().Foreground(tones["warn"])
 	}
@@ -603,9 +609,6 @@ func (m model) View() string {
 
 	chatW, _ := m.chatSize()
 	boxW := chatW - len(gutter)*2
-	if boxW > 104 {
-		boxW = 104 // keep the field in proportion with the text measure
-	}
 	if boxW < 12 {
 		boxW = chatW
 	}
@@ -616,16 +619,24 @@ func (m model) View() string {
 
 	body := column
 	if !m.narrow() {
-		body = lipgloss.JoinHorizontal(lipgloss.Top,
-			m.sidebar(),
-			m.st.divider.Render(strings.Repeat("│\n", m.bodyH())),
-			column,
-		)
+		rule := m.st.divider.Render(strings.Repeat("│\n", m.bodyH()))
+		parts := []string{m.rail(), rule, column}
+		if m.showRoster() {
+			parts = append(parts, rule, m.roster())
+		}
+		body = lipgloss.JoinHorizontal(lipgloss.Top, parts...)
 	}
 
-	hint := m.st.dim.Render("tab switch · ↑↓ scroll · /help for commands · ctrl+c quit")
+	key := func(k, what string) string {
+		return m.st.fg("key").Render(k) + m.st.dim.Render(" "+what)
+	}
+	hint := gutter + strings.Join([]string{
+		key("tab", "room"), key("↑↓", "scroll"),
+		key("/help", "commands"), key("ctrl+c", "quit"),
+	}, m.st.divider.Render("  ·  "))
 	if m.narrow() {
-		hint = m.st.dim.Render("tab · ↑↓ · /help")
+		hint = gutter + strings.Join([]string{
+			key("tab", "room"), key("↑↓", "scroll"), key("/help", "")}, "  ")
 	}
 	if t := m.typingLine(); t != "" {
 		hint = m.st.fg("key").Render("✎ " + t)
@@ -634,11 +645,19 @@ func (m model) View() string {
 		hint = m.st.fg("warn").Render(m.notice)
 	}
 
-	return strings.Join([]string{m.header(), body, hint}, "\n")
+	// Clip to the window. One row of overflow scrolls the whole frame and the
+	// header is the row that disappears.
+	frame := strings.Split(strings.Join([]string{m.header(), body, hint}, "\n"), "\n")
+	if m.height > 0 && len(frame) > m.height {
+		frame = append(frame[:m.height-1], frame[len(frame)-1])
+	}
+	return strings.Join(frame, "\n")
 }
 
 func (m model) header() string {
-	left := m.st.pill("ssh", "ssh") + m.st.soft.Render("  chat.lahzar.com")
+	left := m.st.pill("ssh", "ssh") + " " +
+		m.st.fg("chan").Bold(true).Render("#"+channels[m.channel]) +
+		m.st.dim.Render("  "+topics[channels[m.channel]])
 	if m.narrow() {
 		// The sidebar is gone, so the header carries the room, the head count
 		// and a mark for any other room with something waiting.
@@ -661,10 +680,10 @@ func (m model) header() string {
 		return left + strings.Repeat(" ", gap) + right
 	}
 
-	status := fmt.Sprintf("#%s · %d online", channels[m.channel], len(m.online))
-	right := m.st.dim.Render(status)
+	right := m.st.fg("ok").Render(fmt.Sprintf("● %d", len(m.online))) +
+		m.st.dim.Render(" here")
 	if m.ready && !m.viewport.AtBottom() {
-		right = m.st.fg("warn").Render("↓ more") + m.st.dim.Render("  "+status)
+		right = m.st.fg("warn").Render("↓ more") + m.st.dim.Render("   ") + right
 	}
 
 	gap := m.width - lipgloss.Width(left) - lipgloss.Width(right) - 1
@@ -674,80 +693,98 @@ func (m model) header() string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-func (m model) sidebar() string {
+// rail is the left column: the rooms, and who you are signed in as.
+func (m model) rail() string {
 	sw := m.sideW()
 	var top strings.Builder
 
-	top.WriteString(m.st.heading.Render(" ROOMS") + "\n")
+	top.WriteString(m.st.section("chan", "ROOMS", sw) + "\n")
 	for i, ch := range channels {
-		style := m.st.item
-		mark := " "
+		label := " #" + ch
+		style := m.st.r.NewStyle().Foreground(lipgloss.Color("#9aa3b2"))
 		if i == m.channel {
-			style, mark = m.st.active, "│"
+			label = m.st.fg("ssh").Render("▌") + "#" + ch
+			style = m.st.r.NewStyle().Bold(true).
+				Foreground(lipgloss.Color("#f9fafb")).
+				Background(lipgloss.Color("#2a3140"))
 		}
-		label := mark + "#" + ch
 		if n := m.unread[ch]; n > 0 && i != m.channel {
 			count := fmt.Sprintf("%d", n)
 			if n > 9 {
 				count = "9+"
 			}
-			pad := sw - lipgloss.Width(label) - len(count) - 2
+			pad := sw - lipgloss.Width(label) - len(count) - 1
 			if pad < 1 {
 				pad = 1
 			}
-			label += strings.Repeat(" ", pad) + m.st.fg("you").Render(count)
+			label += strings.Repeat(" ", pad) + m.st.fg("you").Bold(true).Render(count)
 		}
 		top.WriteString(style.Width(sw).Render(label) + "\n")
 	}
 
-	top.WriteString("\n" + m.st.heading.Render(fmt.Sprintf(" HERE  %d", len(m.online))) + "\n")
-	for _, u := range m.online {
-		line := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
-		if m.user != nil && u.Name == m.user.Username {
-			line += m.st.dim.Render(" (you)")
-		}
-		top.WriteString(line + "\n")
+	if !m.showRoster() {
+		top.WriteString("\n" + m.hereBlock(sw))
+		top.WriteString("\n" + m.statsBlock(sw))
 	}
 
-	// Numbers worth glancing at. Dropped first when the window is short,
-	// because the roster matters more than the trivia.
-	stat := func(label, value string) string {
-		pad := sw - 2 - len(label) - len(value)
-		if pad < 1 {
-			pad = 1
-		}
-		return " " + m.st.dim.Render(label) + strings.Repeat(" ", pad) +
-			m.st.soft.Render(value)
-	}
-	var statBlock strings.Builder
-	statBlock.WriteString("\n" + m.st.heading.Render(" SERVER") + "\n")
-	statBlock.WriteString(stat("members", fmt.Sprintf("%d", m.stats.Members)) + "\n")
-	statBlock.WriteString(stat("messages", fmt.Sprintf("%d", m.stats.Messages)) + "\n")
-	statBlock.WriteString(stat("today", fmt.Sprintf("%d", m.stats.Today)) + "\n")
-	statBlock.WriteString(stat("uptime", shortDur(time.Since(startedAt))))
-
-	// A pinned panel at the bottom, so your own identity is always on screen
-	// rather than something you have to remember.
 	var bottom strings.Builder
 	bottom.WriteString(m.st.divider.Render(strings.Repeat("─", sw)) + "\n")
 	if m.user != nil {
 		bottom.WriteString(" " + m.st.dot("ok") + " " +
 			m.st.nameOf(m.user.Username, m.user.Color).Render(m.user.Username) + "\n")
 	}
-	bottom.WriteString(m.st.dim.Render(" type /help"))
+	bottom.WriteString(" " + m.st.fg("key").Render("/help") + m.st.dim.Render(" commands"))
 
+	return m.fill(top.String(), bottom.String(), sw)
+}
+
+// roster is the right column: who is here, and the server's numbers.
+func (m model) roster() string {
+	return m.fill(m.hereBlock(rosterW)+"\n"+m.statsBlock(rosterW), "", rosterW)
+}
+
+func (m model) hereBlock(w int) string {
+	var b strings.Builder
+	b.WriteString(m.st.section("ok", fmt.Sprintf("HERE  %d", len(m.online)), w) + "\n")
+	for _, u := range m.online {
+		line := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
+		if m.user != nil && u.Name == m.user.Username {
+			line += m.st.dim.Render(" you")
+		}
+		b.WriteString(line + "\n")
+	}
+	return b.String()
+}
+
+func (m model) statsBlock(w int) string {
+	stat := func(label, value string) string {
+		pad := w - 2 - len(label) - len(value)
+		if pad < 1 {
+			pad = 1
+		}
+		return " " + m.st.dim.Render(label) + strings.Repeat(" ", pad) +
+			m.st.fg("chan").Render(value)
+	}
+	var b strings.Builder
+	b.WriteString(m.st.section("key", "SERVER", w) + "\n")
+	b.WriteString(stat("members", fmt.Sprintf("%d", m.stats.Members)) + "\n")
+	b.WriteString(stat("messages", fmt.Sprintf("%d", m.stats.Messages)) + "\n")
+	b.WriteString(stat("today", fmt.Sprintf("%d", m.stats.Today)) + "\n")
+	b.WriteString(stat("uptime", shortDur(time.Since(startedAt))))
+	return b.String()
+}
+
+// fill pins a block to the top of a column and another to its bottom.
+func (m model) fill(top, bottom string, w int) string {
 	body := m.bodyH()
-	content := top.String()
-	used := lipgloss.Height(content) + lipgloss.Height(bottom.String())
-	if used+lipgloss.Height(statBlock.String()) <= body {
-		content += statBlock.String()
-		used = lipgloss.Height(content) + lipgloss.Height(bottom.String())
+	used := lipgloss.Height(top)
+	if bottom != "" {
+		used += lipgloss.Height(bottom)
 	}
-	fill := body - used
-	if fill < 0 {
-		fill = 0
+	gap := body - used
+	if gap < 0 {
+		gap = 0
 	}
-
-	return lipgloss.NewStyle().Width(sw).Height(body).Render(
-		content + strings.Repeat("\n", fill) + bottom.String())
+	return lipgloss.NewStyle().Width(w).Height(body).
+		Render(top + strings.Repeat("\n", gap) + bottom)
 }

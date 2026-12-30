@@ -67,6 +67,17 @@ func (st styles) h(tone, s string) string {
 	return st.r.NewStyle().Bold(true).Foreground(tones[tone]).Render(s)
 }
 
+// section is a panel heading: a tone-coloured label on a quiet band, so the
+// panels read as panels rather than as loose lines of grey text.
+func (st styles) section(tone, label string, w int) string {
+	return st.r.NewStyle().
+		Bold(true).
+		Foreground(tones[tone]).
+		Background(lipgloss.Color("#1b2029")).
+		Width(w).
+		Render(" " + label)
+}
+
 // bar is a colour-coded "▌ Label" row, used for the concept list on the
 // welcome screen.
 func (st styles) bar(tone, label string) string {
