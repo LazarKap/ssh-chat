@@ -16,9 +16,8 @@ import (
 const (
 	sidebarMin = 18
 	sidebarMax = 26
-	headerH    = 1
-	footerH    = 1 // the hint line under everything
-	composeH   = 3 // the message box: border, field, border
+	headerH    = 2 // the room line and the rule under it
+	footerH    = 3 // the rule, the message field, the key hints
 	historyN   = 200
 	charLimit  = 400
 )
@@ -77,7 +76,11 @@ func newModel(store *Store, hub *Hub, cl *client, st styles, id identity, user *
 
 	compose := textinput.New()
 	compose.CharLimit = charLimit
-	compose.Prompt = "" // the box draws the prompt, so the field does not
+	compose.Prompt = "" // View draws the prompt, so the field does not
+	// The field's default styles come from the server's own renderer, which
+	// has no colour, so an empty field looked like a half-typed message.
+	compose.PlaceholderStyle = st.dim
+	compose.Cursor.Style = st.r.NewStyle()
 	compose.Placeholder = "message #" + channels[0]
 
 	m := model{
@@ -180,7 +183,7 @@ func (m model) chatSize() (w, h int) {
 	if w < 1 {
 		w = 1
 	}
-	h = m.bodyH() - composeH // the transcript shares the column with the box
+	h = m.bodyH()
 	if h < 1 {
 		h = 1
 	}
@@ -215,7 +218,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				joined = true
 			}
 		}
-		if w := chatW - 8; w > 0 {
+		if w := m.fieldW(); w > 0 {
 			m.compose.Width = w
 		}
 		m.renderMessages()
@@ -567,26 +570,14 @@ func shortDur(d time.Duration) string {
 	}
 }
 
-// composeBox draws the message field: a bordered box the width of the
-// transcript, so it reads as somewhere you type rather than a stray prompt.
-func (m model) composeBox(w int) string {
-	inner := w - 4 // borders and one column of padding each side
-	if inner < 4 {
-		inner = 4
+// fieldW is the typing room on the message line: everything right of the rail,
+// less the gutters, the prompt and the cursor's own cell.
+func (m model) fieldW() int {
+	w := m.width - len(gutter)*2 - 3
+	if !m.narrow() {
+		w -= m.sideW() + 1
 	}
-
-	border := m.st.divider
-	if m.notice != "" {
-		border = m.st.r.NewStyle().Foreground(tones["warn"])
-	}
-
-	return border.
-		Border(lipgloss.RoundedBorder()).
-		Padding(0, 1).
-		MarginLeft(len(gutter)).
-		Width(w - 2).
-		Render(m.st.r.NewStyle().Foreground(tones["ssh"]).Render("›") + " " +
-			m.compose.View())
+	return w
 }
 
 // dayRule centres a date inside a horizontal rule.
@@ -607,35 +598,15 @@ func (m model) View() string {
 		return m.onboardView()
 	}
 
-	chatW, _ := m.chatSize()
-	boxW := chatW - len(gutter)*2
-	if boxW < 12 {
-		boxW = chatW
-	}
-	column := lipgloss.JoinVertical(lipgloss.Left,
-		m.viewport.View(),
-		m.composeBox(boxW),
-	)
-
-	body := column
-	if !m.narrow() {
-		rule := m.st.divider.Render(strings.Repeat("│\n", m.bodyH()))
-		parts := []string{m.rail(), rule, column}
-		if m.showRoster() {
-			parts = append(parts, rule, m.roster())
-		}
-		body = lipgloss.JoinHorizontal(lipgloss.Top, parts...)
-	}
-
 	key := func(k, what string) string {
 		return m.st.fg("key").Render(k) + m.st.dim.Render(" "+what)
 	}
-	hint := gutter + strings.Join([]string{
+	hint := strings.Join([]string{
 		key("tab", "room"), key("↑↓", "scroll"),
 		key("/help", "commands"), key("ctrl+c", "quit"),
 	}, m.st.divider.Render("  ·  "))
 	if m.narrow() {
-		hint = gutter + strings.Join([]string{
+		hint = strings.Join([]string{
 			key("tab", "room"), key("↑↓", "scroll"), key("/help", "")}, "  ")
 	}
 	if t := m.typingLine(); t != "" {
@@ -644,14 +615,77 @@ func (m model) View() string {
 	if m.notice != "" {
 		hint = m.st.fg("warn").Render(m.notice)
 	}
+	field := gutter + m.st.fg("ssh").Render("›") + " " + m.compose.View()
+	hint = gutter + "  " + hint // starts where the typed text starts
 
-	// Clip to the window. One row of overflow scrolls the whole frame and the
-	// header is the row that disappears.
-	frame := strings.Split(strings.Join([]string{m.header(), body, hint}, "\n"), "\n")
-	if m.height > 0 && len(frame) > m.height {
-		frame = append(frame[:m.height-1], frame[len(frame)-1])
+	line := m.st.divider.Render
+	dash := func(n int) string { return strings.Repeat("─", max(n, 0)) }
+	chatW, h := m.chatSize()
+	chat := strings.Split(m.viewport.View(), "\n")
+
+	var rows []string
+	if m.narrow() {
+		rows = append(rows, m.header(), line(dash(m.width)))
+		for i := 0; i < h; i++ {
+			rows = append(rows, cell(chat, i, chatW))
+		}
+		rows = append(rows, line(dash(m.width)), field, hint)
+	} else {
+		// One grid: every rule runs edge to edge and meets the column
+		// dividers in a proper junction, so nothing floats in its own box.
+		sw := m.sideW()
+		rail, roster := m.rail(), []string(nil)
+		top, mid := dash(sw)+"┬"+dash(chatW), dash(sw)+"┼"+dash(chatW)
+		if m.showRoster() {
+			roster = m.roster()
+			top += "┬" + dash(rosterW)
+			mid += "┴" + dash(rosterW)
+		}
+		rows = append(rows, m.header(), line(top))
+		for i := 0; i < h; i++ {
+			row := cell(rail, i, sw) + line("│")
+			if isRule(rail, i) {
+				row = line(dash(sw) + "┤")
+			}
+			row += cell(chat, i, chatW)
+			if isRule(roster, i) {
+				row += line("├" + dash(rosterW))
+			} else if roster != nil {
+				row += line("│") + cell(roster, i, rosterW)
+			}
+			rows = append(rows, row)
+		}
+		me := []string{" " + m.st.dot("ok") + " " +
+			m.st.nameOf(m.user.Username, m.user.Color).Render(m.user.Username)}
+		rows = append(rows, line(mid),
+			cell(me, 0, sw)+line("│")+field,
+			cell(nil, 0, sw)+line("│")+hint)
 	}
-	return strings.Join(frame, "\n")
+
+	// Never taller or wider than the window: a row of overflow scrolls the
+	// header away. Too short a window gives up rows from the top instead.
+	if m.height > 0 && len(rows) > m.height {
+		rows = rows[len(rows)-m.height:]
+	}
+	clip := lipgloss.NewStyle().MaxWidth(m.width)
+	for i, r := range rows {
+		rows[i] = clip.Render(r)
+	}
+	return strings.Join(rows, "\n")
+}
+
+// ruleRow marks a row in a side column where View draws a horizontal rule.
+const ruleRow = "\x00"
+
+func isRule(lines []string, i int) bool { return i < len(lines) && lines[i] == ruleRow }
+
+// cell is row i of a column, clipped and padded to exactly w columns.
+func cell(lines []string, i, w int) string {
+	if i >= len(lines) {
+		return strings.Repeat(" ", w)
+	}
+	l := lipgloss.NewStyle().MaxWidth(w).Render(lines[i])
+	return l + strings.Repeat(" ", max(w-lipgloss.Width(l), 0))
 }
 
 func (m model) header() string {
@@ -693,12 +727,11 @@ func (m model) header() string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-// rail is the left column: the rooms, and who you are signed in as.
-func (m model) rail() string {
+// rail is the left column: the rooms, plus the roster when it has no column
+// of its own.
+func (m model) rail() []string {
 	sw := m.sideW()
-	var top strings.Builder
-
-	top.WriteString(m.st.section("chan", " ROOMS") + "\n")
+	var rows []string
 	for i, ch := range channels {
 		var row string
 		plain := "  #" + ch
@@ -717,44 +750,37 @@ func (m model) rail() string {
 				row += strings.Repeat(" ", pad) + m.st.fg("you").Bold(true).Render(count)
 			}
 		}
-		top.WriteString(row + "\n")
+		rows = append(rows, row)
 	}
 
 	if !m.showRoster() {
-		top.WriteString("\n" + m.hereBlock(sw))
-		top.WriteString("\n" + m.statsBlock(sw))
+		rows = append(rows, ruleRow)
+		rows = append(rows, m.hereBlock()...)
+		rows = append(rows, ruleRow)
+		rows = append(rows, m.statsBlock(sw)...)
 	}
-
-	var bottom strings.Builder
-	bottom.WriteString(m.st.divider.Render(strings.Repeat("─", sw)) + "\n")
-	if m.user != nil {
-		bottom.WriteString(" " + m.st.dot("ok") + " " +
-			m.st.nameOf(m.user.Username, m.user.Color).Render(m.user.Username) + "\n")
-	}
-	bottom.WriteString(" " + m.st.fg("key").Render("/help") + m.st.dim.Render(" commands"))
-
-	return m.fill(top.String(), bottom.String(), sw)
+	return rows
 }
 
 // roster is the right column: who is here, and the server's numbers.
-func (m model) roster() string {
-	return m.fill(m.hereBlock(rosterW)+"\n"+m.statsBlock(rosterW), "", rosterW)
+func (m model) roster() []string {
+	rows := append(m.hereBlock(), ruleRow)
+	return append(rows, m.statsBlock(rosterW)...)
 }
 
-func (m model) hereBlock(w int) string {
-	var b strings.Builder
-	b.WriteString(m.st.section("ok", " HERE") + m.st.dim.Render(fmt.Sprintf("  %d", len(m.online))) + "\n")
+func (m model) hereBlock() []string {
+	rows := []string{m.st.section("ok", " HERE") + m.st.dim.Render(fmt.Sprintf("  %d", len(m.online)))}
 	for _, u := range m.online {
-		line := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
+		row := " " + m.st.dot("ok") + " " + m.st.nameOf(u.Name, u.Color).Render(u.Name)
 		if m.user != nil && u.Name == m.user.Username {
-			line += m.st.dim.Render(" you")
+			row += m.st.dim.Render(" you")
 		}
-		b.WriteString(line + "\n")
+		rows = append(rows, row)
 	}
-	return b.String()
+	return rows
 }
 
-func (m model) statsBlock(w int) string {
+func (m model) statsBlock(w int) []string {
 	stat := func(label, value string) string {
 		pad := w - 2 - len(label) - len(value)
 		if pad < 1 {
@@ -763,26 +789,11 @@ func (m model) statsBlock(w int) string {
 		return " " + m.st.dim.Render(label) + strings.Repeat(" ", pad) +
 			m.st.soft.Render(value)
 	}
-	var b strings.Builder
-	b.WriteString(m.st.section("key", " SERVER") + "\n")
-	b.WriteString(stat("members", fmt.Sprintf("%d", m.stats.Members)) + "\n")
-	b.WriteString(stat("messages", fmt.Sprintf("%d", m.stats.Messages)) + "\n")
-	b.WriteString(stat("today", fmt.Sprintf("%d", m.stats.Today)) + "\n")
-	b.WriteString(stat("uptime", shortDur(time.Since(startedAt))))
-	return b.String()
-}
-
-// fill pins a block to the top of a column and another to its bottom.
-func (m model) fill(top, bottom string, w int) string {
-	body := m.bodyH()
-	used := lipgloss.Height(top)
-	if bottom != "" {
-		used += lipgloss.Height(bottom)
+	return []string{
+		m.st.section("key", " SERVER"),
+		stat("members", fmt.Sprintf("%d", m.stats.Members)),
+		stat("messages", fmt.Sprintf("%d", m.stats.Messages)),
+		stat("today", fmt.Sprintf("%d", m.stats.Today)),
+		stat("uptime", shortDur(time.Since(startedAt))),
 	}
-	gap := body - used
-	if gap < 0 {
-		gap = 0
-	}
-	return lipgloss.NewStyle().Width(w).Height(body).
-		Render(top + strings.Repeat("\n", gap) + bottom)
 }

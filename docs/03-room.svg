@@ -6,124 +6,116 @@
 <circle cx="35" cy="15" r="5.2" fill="#ffbd2e"/>
 <circle cx="52" cy="15" r="5.2" fill="#27c93f"/>
 <text x="528" y="19" fill="#9ca3af" font-size="11" text-anchor="middle">ssh chat.lahzar.com</text>
-<rect x="16.0" y="27.0" width="41.2" height="18.0" fill="#5f5f5f"/>
-<text x="24.2" y="40.0" fill="#d7d7ff" font-weight="600" xml:space="preserve">ssh</text>
-<text x="73.8" y="40.0" fill="#5f87ff" font-weight="600" xml:space="preserve">#general</text>
-<text x="164.5" y="40.0" fill="#5f5f87" xml:space="preserve">anything goes</text>
-<text x="964.8" y="40.0" fill="#00af87" xml:space="preserve">● 4</text>
-<text x="997.8" y="40.0" fill="#5f5f87" xml:space="preserve">here</text>
-<text x="24.2" y="58.0" fill="#5f87ff" font-weight="600" xml:space="preserve">ROOMS</text>
-<text x="164.5" y="58.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="58.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="58.0" fill="#00af87" font-weight="600" xml:space="preserve">HERE</text>
-<text x="898.8" y="58.0" fill="#5f5f87" xml:space="preserve">4</text>
-<text x="16.0" y="76.0" fill="#ff5f87" xml:space="preserve">▌</text>
-<text x="32.5" y="76.0" fill="#ffffff" font-weight="600" xml:space="preserve">#general</text>
-<text x="164.5" y="76.0" fill="#5f5f5f" xml:space="preserve">│  ──────────────────────────────── Wed 30 Dec ────────────────────────────────</text>
-<text x="832.8" y="76.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="76.0" fill="#00af87" xml:space="preserve">●</text>
-<text x="865.8" y="76.0" fill="#875fff" font-weight="600" xml:space="preserve">bogdan</text>
-<text x="32.5" y="94.0" fill="#afafaf" xml:space="preserve">#random</text>
-<text x="164.5" y="94.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="94.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="94.0" fill="#00af87" xml:space="preserve">●</text>
-<text x="865.8" y="94.0" fill="#ff5f87" font-weight="600" xml:space="preserve">lahzar</text>
-<text x="923.5" y="94.0" fill="#5f5f87" xml:space="preserve">you</text>
-<text x="32.5" y="112.0" fill="#afafaf" xml:space="preserve">#dev</text>
-<text x="164.5" y="112.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="112.0" fill="#5f5f87" xml:space="preserve">22:16</text>
-<text x="255.2" y="112.0" fill="#5f87ff" font-weight="600" xml:space="preserve">marko</text>
-<text x="313.0" y="112.0" fill="#d1d5db" xml:space="preserve">anyone around? deploy just went out                            </text>
-<text x="832.8" y="112.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="112.0" fill="#00af87" xml:space="preserve">●</text>
-<text x="865.8" y="112.0" fill="#5f87ff" font-weight="600" xml:space="preserve">marko</text>
-<text x="32.5" y="130.0" fill="#afafaf" xml:space="preserve">#help</text>
-<text x="164.5" y="130.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="313.0" y="130.0" fill="#d1d5db" xml:space="preserve">and the keepalive fix is in                                    </text>
-<text x="832.8" y="130.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="130.0" fill="#00af87" xml:space="preserve">●</text>
-<text x="865.8" y="130.0" fill="#00af87" font-weight="600" xml:space="preserve">mira</text>
-<text x="164.5" y="148.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="148.0" fill="#5f5f87" xml:space="preserve">22:17</text>
-<text x="263.5" y="148.0" fill="#00af87" font-weight="600" xml:space="preserve">mira</text>
-<text x="313.0" y="148.0" fill="#d1d5db" xml:space="preserve">no signup form at all? my key just worked                      </text>
-<text x="832.8" y="148.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="166.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="166.0" fill="#5f5f87" xml:space="preserve">22:17</text>
-<text x="247.0" y="166.0" fill="#875fff" font-weight="600" xml:space="preserve">bogdan</text>
-<text x="313.0" y="166.0" fill="#d1d5db" xml:space="preserve">that is the whole point of it                                  </text>
-<text x="832.8" y="166.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="166.0" fill="#875fff" font-weight="600" xml:space="preserve">SERVER</text>
-<text x="164.5" y="184.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="184.0" fill="#5f5f87" xml:space="preserve">22:17</text>
-<text x="288.2" y="184.0" fill="#ffaf00" xml:space="preserve">✦</text>
-<text x="313.0" y="184.0" fill="#ffaf00" xml:space="preserve">bogdan pours coffee</text>
-<text x="832.8" y="184.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="184.0" fill="#5f5f87" xml:space="preserve">members</text>
-<text x="1022.5" y="184.0" fill="#afafaf" xml:space="preserve">4</text>
-<text x="164.5" y="202.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="202.0" fill="#5f5f87" xml:space="preserve">22:17</text>
-<text x="247.0" y="202.0" fill="#ff5f87" font-weight="600" xml:space="preserve">lahzar</text>
-<text x="313.0" y="202.0" fill="#d1d5db" xml:space="preserve">port 22 is ours now — no -p needed                             </text>
-<text x="832.8" y="202.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="202.0" fill="#5f5f87" xml:space="preserve">messages</text>
-<text x="1022.5" y="202.0" fill="#afafaf" xml:space="preserve">6</text>
-<text x="164.5" y="220.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="220.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="220.0" fill="#5f5f87" xml:space="preserve">today</text>
-<text x="1022.5" y="220.0" fill="#afafaf" xml:space="preserve">6</text>
-<text x="164.5" y="238.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="238.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="849.2" y="238.0" fill="#5f5f87" xml:space="preserve">uptime</text>
-<text x="1006.0" y="238.0" fill="#afafaf" xml:space="preserve">39s</text>
-<text x="164.5" y="256.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="256.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="274.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="274.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="292.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="292.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="310.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="310.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="328.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="328.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="346.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="346.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="364.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="364.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="382.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="382.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="400.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="400.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="418.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="418.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="436.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="832.8" y="436.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="16.0" y="454.0" fill="#5f5f5f" xml:space="preserve">──────────────────│</text>
-<text x="832.8" y="454.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="24.2" y="472.0" fill="#00af87" xml:space="preserve">●</text>
-<text x="40.8" y="472.0" fill="#ff5f87" font-weight="600" xml:space="preserve">lahzar</text>
-<text x="164.5" y="472.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="472.0" fill="#d1d5db" xml:space="preserve">╭──────────────────────────────────────────────────────────────────────────╮  </text>
-<text x="832.8" y="472.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="24.2" y="490.0" fill="#875fff" xml:space="preserve">/help</text>
-<text x="73.8" y="490.0" fill="#5f5f87" xml:space="preserve">commands</text>
-<text x="164.5" y="490.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="490.0" fill="#d1d5db" xml:space="preserve">│ </text>
-<text x="205.8" y="490.0" fill="#ff5f87" xml:space="preserve">›</text>
-<text x="222.2" y="490.0" fill="#d1d5db" xml:space="preserve">just type ssh chat.lahzar.com                                          │  </text>
-<text x="832.8" y="490.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="164.5" y="508.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="189.2" y="508.0" fill="#d1d5db" xml:space="preserve">╰──────────────────────────────────────────────────────────────────────────╯  </text>
-<text x="832.8" y="508.0" fill="#5f5f5f" xml:space="preserve">│</text>
-<text x="32.5" y="526.0" fill="#875fff" xml:space="preserve">tab</text>
-<text x="65.5" y="526.0" fill="#5f5f87" xml:space="preserve">room</text>
-<text x="115.0" y="526.0" fill="#5f5f5f" xml:space="preserve">·  </text>
-<text x="139.8" y="526.0" fill="#875fff" xml:space="preserve">↑↓</text>
-<text x="164.5" y="526.0" fill="#5f5f87" xml:space="preserve">scroll</text>
-<text x="230.5" y="526.0" fill="#5f5f5f" xml:space="preserve">·  </text>
-<text x="255.2" y="526.0" fill="#875fff" xml:space="preserve">/help</text>
-<text x="304.8" y="526.0" fill="#5f5f87" xml:space="preserve">commands</text>
-<text x="387.2" y="526.0" fill="#5f5f5f" xml:space="preserve">·  </text>
-<text x="412.0" y="526.0" fill="#875fff" xml:space="preserve">ctrl+c</text>
-<text x="469.8" y="526.0" fill="#5f5f87" xml:space="preserve">quit</text>
+<text x="24.2" y="40.0" fill="#5f87ff" font-weight="600" xml:space="preserve" textLength="66.00">#general</text>
+<text x="115.0" y="40.0" fill="#5f5f87" xml:space="preserve" textLength="107.25">anything goes</text>
+<text x="964.8" y="40.0" fill="#00af87" xml:space="preserve" textLength="24.75">● 4</text>
+<text x="997.8" y="40.0" fill="#5f5f87" xml:space="preserve" textLength="33.00">here</text>
+<text x="16.0" y="58.0" fill="#5f5f5f" xml:space="preserve" textLength="1023.00">──────────────────┬────────────────────────────────────────────────────────────────────────────────┬────────────────────────</text>
+<text x="16.0" y="76.0" fill="#ff5f87" xml:space="preserve" textLength="8.25">▌</text>
+<text x="32.5" y="76.0" fill="#ffffff" font-weight="600" xml:space="preserve" textLength="66.00">#general</text>
+<text x="164.5" y="76.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="76.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="76.0" fill="#00af87" font-weight="600" xml:space="preserve" textLength="33.00">HERE</text>
+<text x="898.8" y="76.0" fill="#5f5f87" xml:space="preserve" textLength="8.25">4</text>
+<text x="32.5" y="94.0" fill="#afafaf" xml:space="preserve" textLength="57.75">#random</text>
+<text x="164.5" y="94.0" fill="#5f5f5f" xml:space="preserve" textLength="651.75">│  ──────────────────────────────── Fri 1 Jan ─────────────────────────────────</text>
+<text x="832.8" y="94.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="94.0" fill="#00af87" xml:space="preserve" textLength="8.25">●</text>
+<text x="865.8" y="94.0" fill="#875fff" font-weight="600" xml:space="preserve" textLength="49.50">bogdan</text>
+<text x="32.5" y="112.0" fill="#afafaf" xml:space="preserve" textLength="33.00">#dev</text>
+<text x="164.5" y="112.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="112.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="112.0" fill="#00af87" xml:space="preserve" textLength="8.25">●</text>
+<text x="865.8" y="112.0" fill="#ff5f87" font-weight="600" xml:space="preserve" textLength="49.50">lahzar</text>
+<text x="923.5" y="112.0" fill="#5f5f87" xml:space="preserve" textLength="24.75">you</text>
+<text x="32.5" y="130.0" fill="#afafaf" xml:space="preserve" textLength="41.25">#help</text>
+<text x="164.5" y="130.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="130.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">22:09</text>
+<text x="255.2" y="130.0" fill="#5f87ff" font-weight="600" xml:space="preserve" textLength="41.25">marko</text>
+<text x="313.0" y="130.0" fill="#d1d5db" xml:space="preserve" textLength="519.75">anyone around? deploy just went out                            </text>
+<text x="832.8" y="130.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="130.0" fill="#00af87" xml:space="preserve" textLength="8.25">●</text>
+<text x="865.8" y="130.0" fill="#5f87ff" font-weight="600" xml:space="preserve" textLength="41.25">marko</text>
+<text x="164.5" y="148.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="313.0" y="148.0" fill="#d1d5db" xml:space="preserve" textLength="519.75">and the keepalive fix is in                                    </text>
+<text x="832.8" y="148.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="148.0" fill="#00af87" xml:space="preserve" textLength="8.25">●</text>
+<text x="865.8" y="148.0" fill="#00af87" font-weight="600" xml:space="preserve" textLength="33.00">mira</text>
+<text x="164.5" y="166.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="166.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">22:10</text>
+<text x="263.5" y="166.0" fill="#00af87" font-weight="600" xml:space="preserve" textLength="33.00">mira</text>
+<text x="313.0" y="166.0" fill="#d1d5db" xml:space="preserve" textLength="519.75">no signup form at all? my key just worked                      </text>
+<text x="832.8" y="166.0" fill="#5f5f5f" xml:space="preserve" textLength="206.25">├────────────────────────</text>
+<text x="164.5" y="184.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="184.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">22:10</text>
+<text x="247.0" y="184.0" fill="#875fff" font-weight="600" xml:space="preserve" textLength="49.50">bogdan</text>
+<text x="313.0" y="184.0" fill="#d1d5db" xml:space="preserve" textLength="519.75">that is the whole point of it                                  </text>
+<text x="832.8" y="184.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="184.0" fill="#875fff" font-weight="600" xml:space="preserve" textLength="49.50">SERVER</text>
+<text x="164.5" y="202.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="202.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">22:10</text>
+<text x="288.2" y="202.0" fill="#ffaf00" xml:space="preserve" textLength="8.25">✦</text>
+<text x="313.0" y="202.0" fill="#ffaf00" xml:space="preserve" textLength="156.75">bogdan pours coffee</text>
+<text x="832.8" y="202.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="202.0" fill="#5f5f87" xml:space="preserve" textLength="57.75">members</text>
+<text x="1022.5" y="202.0" fill="#afafaf" xml:space="preserve" textLength="8.25">4</text>
+<text x="164.5" y="220.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="220.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">22:10</text>
+<text x="247.0" y="220.0" fill="#ff5f87" font-weight="600" xml:space="preserve" textLength="49.50">lahzar</text>
+<text x="313.0" y="220.0" fill="#d1d5db" xml:space="preserve" textLength="519.75">port 22 is ours now, no -p needed                              </text>
+<text x="832.8" y="220.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="220.0" fill="#5f5f87" xml:space="preserve" textLength="66.00">messages</text>
+<text x="1022.5" y="220.0" fill="#afafaf" xml:space="preserve" textLength="8.25">6</text>
+<text x="164.5" y="238.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="238.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="238.0" fill="#5f5f87" xml:space="preserve" textLength="41.25">today</text>
+<text x="1022.5" y="238.0" fill="#afafaf" xml:space="preserve" textLength="8.25">6</text>
+<text x="164.5" y="256.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="256.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="849.2" y="256.0" fill="#5f5f87" xml:space="preserve" textLength="49.50">uptime</text>
+<text x="1006.0" y="256.0" fill="#afafaf" xml:space="preserve" textLength="24.75">40s</text>
+<text x="164.5" y="274.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="274.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="292.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="292.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="310.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="310.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="328.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="328.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="346.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="346.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="364.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="364.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="382.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="382.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="400.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="400.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="418.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="418.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="436.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="436.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="454.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="454.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="164.5" y="472.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="832.8" y="472.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="16.0" y="490.0" fill="#5f5f5f" xml:space="preserve" textLength="1023.00">──────────────────┼────────────────────────────────────────────────────────────────────────────────┴────────────────────────</text>
+<rect x="205.8" y="495.0" width="8.2" height="18.0" fill="#d1d5db"/>
+<text x="24.2" y="508.0" fill="#00af87" xml:space="preserve" textLength="8.25">●</text>
+<text x="40.8" y="508.0" fill="#ff5f87" font-weight="600" xml:space="preserve" textLength="49.50">lahzar</text>
+<text x="164.5" y="508.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="189.2" y="508.0" fill="#ff5f87" xml:space="preserve" textLength="8.25">›</text>
+<text x="205.8" y="508.0" fill="#0d1117" xml:space="preserve" textLength="8.25">m</text>
+<text x="214.0" y="508.0" fill="#5f5f87" xml:space="preserve" textLength="808.50">essage #general                                                                                   </text>
+<text x="164.5" y="526.0" fill="#5f5f5f" xml:space="preserve" textLength="8.25">│</text>
+<text x="205.8" y="526.0" fill="#875fff" xml:space="preserve" textLength="24.75">tab</text>
+<text x="238.8" y="526.0" fill="#5f5f87" xml:space="preserve" textLength="33.00">room</text>
+<text x="288.2" y="526.0" fill="#5f5f5f" xml:space="preserve" textLength="24.75">·  </text>
+<text x="313.0" y="526.0" fill="#875fff" xml:space="preserve" textLength="16.50">↑↓</text>
+<text x="337.8" y="526.0" fill="#5f5f87" xml:space="preserve" textLength="49.50">scroll</text>
+<text x="403.8" y="526.0" fill="#5f5f5f" xml:space="preserve" textLength="24.75">·  </text>
+<text x="428.5" y="526.0" fill="#875fff" xml:space="preserve" textLength="41.25">/help</text>
+<text x="478.0" y="526.0" fill="#5f5f87" xml:space="preserve" textLength="66.00">commands</text>
+<text x="560.5" y="526.0" fill="#5f5f5f" xml:space="preserve" textLength="24.75">·  </text>
+<text x="585.2" y="526.0" fill="#875fff" xml:space="preserve" textLength="49.50">ctrl+c</text>
+<text x="643.0" y="526.0" fill="#5f5f87" xml:space="preserve" textLength="33.00">quit</text>
 </svg>
