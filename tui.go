@@ -655,13 +655,13 @@ func (m model) View() string {
 }
 
 func (m model) header() string {
-	left := m.st.pill("ssh", "ssh") + "  " +
+	left := " " +
 		m.st.fg("chan").Bold(true).Render("#"+channels[m.channel]) +
 		m.st.dim.Render("   "+topics[channels[m.channel]])
 	if m.narrow() {
 		// The sidebar is gone, so the header carries the room, the head count
 		// and a mark for any other room with something waiting.
-		left = m.st.pill("ssh", "ssh") + " " +
+		left = " " +
 			m.st.fg("chan").Bold(true).Render("#"+channels[m.channel])
 		unread := 0
 		for ch, n := range m.unread {
